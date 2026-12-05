@@ -357,6 +357,12 @@
       font-size: 11px;
     }
 
+
+    .view-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 5px;
+    }
     .panel-toggle {
       display: none;
     }
@@ -442,7 +448,19 @@
     <div class="btn-grid">
       <button class="view-btn active" data-view="overview">🏫 模型全景（鳥瞰）</button>
       <button class="view-btn" data-view="courts">🏀 主／副籃球場</button>
-      <button class="view-btn" data-view="hallRoof">🌿 禮堂綠化天台</button>
+    </div>
+
+    <div class="divider"></div>
+
+    <div class="hud-section-title">工程視圖</div>
+    <div class="view-grid-2">
+      <button class="mini-btn ortho-btn" data-ortho="front">正視圖</button>
+      <button class="mini-btn ortho-btn" data-ortho="right">右側圖</button>
+      <button class="mini-btn ortho-btn" data-ortho="left">左側圖</button>
+      <button class="mini-btn ortho-btn" data-ortho="top">俯視圖</button>
+    </div>
+    <div style="margin-top:6px;">
+      <button id="btn-line-mode" class="mini-btn" style="width:100%;">✏️ 線框圖</button>
     </div>
 
     <div class="divider"></div>
@@ -456,9 +474,9 @@
       <button id="btn-measure-angle" class="mini-btn">📐 角度測量</button>
     </div>
     <div class="unit-row">
-      <button class="mini-btn unit-btn" data-unit="mm">mm</button>
+      <button class="mini-btn unit-btn active" data-unit="mm">mm</button>
       <button class="mini-btn unit-btn" data-unit="cm">cm</button>
-      <button class="mini-btn unit-btn active" data-unit="m">m</button>
+      <button class="mini-btn unit-btn" data-unit="m">m</button>
     </div>
     <div id="measure-readout" class="measure-readout">
       點選「兩點距離」或「角度測量」，再點擊模型表面即可量度。
@@ -471,12 +489,14 @@
     <div class="divider"></div>
 
     <div class="hud-section-title">顯示控制</div>
+    <div class="unit-row" style="margin-top:0;margin-bottom:6px;">
+      <button class="mini-btn sky-btn active" data-sky="day">☀️ 日間</button>
+      <button class="mini-btn sky-btn" data-sky="sunny">🌤️ 晴天</button>
+      <button class="mini-btn sky-btn" data-sky="night">🌙 夜間</button>
+    </div>
     <div class="toggle-row">
       <button id="btn-drone" class="mini-btn">🚁 無人機</button>
-      <button id="btn-lighting" class="mini-btn">☀️ 日光模式</button>
-    </div>
-    <div style="margin-top:6px;">
-      <button id="btn-autorotate" class="mini-btn" style="width:100%;">🔄 自動旋轉</button>
+      <button id="btn-autorotate" class="mini-btn">🔄 自動旋轉</button>
     </div>
   </aside>
 
@@ -539,49 +559,94 @@ if (hudCrest && window.FGSS_CREST_DATA_URL) {
 const container = document.getElementById('canvas-container');
 const scene = new THREE.Scene();
 
-// Procedural sunny blue sky with soft clouds (matching reference render)
-function createSkyTexture(isStudio = false) {
+// Procedural Sky Textures: Day (淺藍乾淨背景), Sunny (實景蔚藍晴空＋立體厚白雲), Night (柔和星空)
+function createSkyTexture(mode = 'day') {
   const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 512;
+  canvas.width = 2048;
+  canvas.height = 1024;
   const ctx = canvas.getContext('2d');
 
-  if (isStudio) {
-    const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#dfe5ec');
-    g.addColorStop(0.55, '#eef2f6');
-    g.addColorStop(1, '#f4f6f8');
+  if (mode === 'night') {
+    const g = ctx.createLinearGradient(0, 0, 0, 1024);
+    g.addColorStop(0.0, '#070d1f');
+    g.addColorStop(0.32, '#0e1b3a');
+    g.addColorStop(0.56, '#182a50');
+    g.addColorStop(0.72, '#1f3358');
+    g.addColorStop(1.0, '#14213d');
     ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1024, 512);
-  } else {
-    const g = ctx.createLinearGradient(0, 0, 0, 512);
-    g.addColorStop(0, '#4f9be0');
-    g.addColorStop(0.32, '#7ab8ed');
-    g.addColorStop(0.54, '#b8dcf7');
-    g.addColorStop(0.65, '#dceefa');
-    g.addColorStop(1, '#eaf4fc');
-    ctx.fillStyle = g;
-    ctx.fillRect(0, 0, 1024, 512);
+    ctx.fillRect(0, 0, 2048, 1024);
 
-    // Soft painted clouds in upper hemisphere
-    const clouds = [
-      [140, 145, 78, 28], [210, 138, 60, 24], [380, 165, 95, 30],
-      [455, 158, 72, 26], [680, 130, 110, 32], [770, 142, 84, 28],
-      [910, 168, 80, 25], [70, 195, 65, 22], [560, 195, 78, 24]
-    ];
-    clouds.forEach(([cx, cy, rx, ry]) => {
-      const cg = ctx.createRadialGradient(cx, cy, 4, cx, cy, rx);
-      cg.addColorStop(0, 'rgba(255,255,255,0.82)');
-      cg.addColorStop(0.55, 'rgba(255,255,255,0.42)');
-      cg.addColorStop(1, 'rgba(255,255,255,0)');
-      ctx.save();
-      ctx.scale(1, ry / rx);
-      ctx.fillStyle = cg;
-      ctx.beginPath();
-      ctx.arc(cx, cy * (rx / ry), rx, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
-    });
+    for (let i = 0; i < 320; i++) {
+      const sx = ((i * 389 + 71) % 2048);
+      const sy = ((i * 257 + 29) % 520);
+      const r = (i % 9 === 0) ? 2.6 : ((i % 3 === 0) ? 1.6 : 1.0);
+      ctx.fillStyle = `rgba(240, 248, 255, ${0.42 + (i % 5) * 0.12})`;
+      ctx.beginPath(); ctx.arc(sx, sy, r, 0, Math.PI * 2); ctx.fill();
+    }
+
+    const mx = 1480, my = 260;
+    const moonGlow = ctx.createRadialGradient(mx, my, 18, mx, my, 130);
+    moonGlow.addColorStop(0, 'rgba(255, 252, 232, 0.96)');
+    moonGlow.addColorStop(0.35, 'rgba(225, 238, 255, 0.35)');
+    moonGlow.addColorStop(1, 'rgba(225, 238, 255, 0)');
+    ctx.fillStyle = moonGlow;
+    ctx.beginPath(); ctx.arc(mx, my, 130, 0, Math.PI * 2); ctx.fill();
+    ctx.fillStyle = '#fffce6';
+    ctx.beginPath(); ctx.arc(mx, my, 32, 0, Math.PI * 2); ctx.fill();
+  } else if (mode === 'sunny') {
+    // Clean bright cerulean blue sky with soft billowy white clouds (matching attached reference!)
+    const g = ctx.createLinearGradient(0, 0, 0, 1024);
+    g.addColorStop(0.0, '#3688de');
+    g.addColorStop(0.35, '#59a6ee');
+    g.addColorStop(0.62, '#82c2f7');
+    g.addColorStop(0.82, '#a8d6fb');
+    g.addColorStop(1.0, '#c6e5fd');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2048, 1024);
+
+    // Soft bright white clouds distributed across upper sky AND horizon/bird's-eye band
+    const drawSoftCloud = (cx, cy, s) => {
+      const puffs = [
+        [0, 0, 82, 42], [-64, 10, 62, 34], [66, 8, 66, 36],
+        [-28, -22, 56, 34], [32, -18, 52, 32], [-108, 18, 46, 24], [112, 16, 48, 24]
+      ];
+      puffs.forEach(([ox, oy, rx, ry]) => {
+        const px = cx + ox * s, py = cy + oy * s;
+        const cg = ctx.createRadialGradient(px, py, 6, px, py, rx * s);
+        cg.addColorStop(0, 'rgba(255, 255, 255, 0.94)');
+        cg.addColorStop(0.55, 'rgba(252, 254, 255, 0.68)');
+        cg.addColorStop(1, 'rgba(255, 255, 255, 0)');
+        ctx.save();
+        ctx.scale(1, ry / rx);
+        ctx.fillStyle = cg;
+        ctx.beginPath(); ctx.arc(px, py * (rx / ry), rx * s, 0, Math.PI * 2); ctx.fill();
+        ctx.restore();
+      });
+    };
+
+    // Upper hemisphere clouds (for courtyard / eye-level views)
+    drawSoftCloud(240, 280, 1.7);
+    drawSoftCloud(720, 320, 1.8);
+    drawSoftCloud(1220, 260, 1.9);
+    drawSoftCloud(1720, 310, 1.75);
+    // Mid & lower-horizon clouds (clearly visible in bird's-eye overview too!)
+    drawSoftCloud(180, 560, 1.6);
+    drawSoftCloud(560, 620, 1.85);
+    drawSoftCloud(980, 540, 1.75);
+    drawSoftCloud(1420, 610, 1.9);
+    drawSoftCloud(1840, 565, 1.65);
+    drawSoftCloud(380, 740, 1.45);
+    drawSoftCloud(1180, 730, 1.55);
+    drawSoftCloud(1640, 745, 1.4);
+  } else {
+    // Clean soft light-blue Day Mode background (日間模式)
+    const g = ctx.createLinearGradient(0, 0, 0, 1024);
+    g.addColorStop(0.0, '#9ccdf5');
+    g.addColorStop(0.45, '#c6e3fa');
+    g.addColorStop(0.68, '#dceefa');
+    g.addColorStop(1.0, '#edf6fc');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 2048, 1024);
   }
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -589,20 +654,35 @@ function createSkyTexture(isStudio = false) {
   return tex;
 }
 
-const skyDayTex = createSkyTexture(false);
-const skyStudioTex = createSkyTexture(true);
-const skyMat = new THREE.MeshBasicMaterial({ map: skyDayTex, side: THREE.BackSide, depthWrite: false });
+const skyDayTex = createSkyTexture('day');
+const skySunnyTex = createSkyTexture('sunny');
+const skyNightTex = createSkyTexture('night');
+const skyMat = new THREE.MeshBasicMaterial({ map: skyDayTex, side: THREE.BackSide, depthWrite: false, fog: false });
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyMat);
 scene.add(skyDome);
-scene.fog = new THREE.Fog(0xd8ecfa, 120, 250);
+scene.fog = new THREE.Fog(0xd8ecfa, 125, 260);
 
-const camera = new THREE.PerspectiveCamera(
+const perspectiveCamera = new THREE.PerspectiveCamera(
   40,
   window.innerWidth / window.innerHeight,
   0.2,
   500
 );
-camera.position.set(-34, 29, 54);
+perspectiveCamera.position.set(-34, 29, 54);
+
+// Orthographic camera for true Front / Right / Left / Top engineering views
+const ORTHO_FRUSTUM = 54;
+const initAspect = window.innerWidth / window.innerHeight;
+const orthoCamera = new THREE.OrthographicCamera(
+  (-ORTHO_FRUSTUM * initAspect) / 2,
+  (ORTHO_FRUSTUM * initAspect) / 2,
+  ORTHO_FRUSTUM / 2,
+  -ORTHO_FRUSTUM / 2,
+  -200,
+  500
+);
+let activeCamera = perspectiveCamera;
+const camera = perspectiveCamera; // alias kept for perspective/drone code
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
 renderer.setSize(window.innerWidth, window.innerHeight);
@@ -644,6 +724,18 @@ scene.add(sunLight);
 const fillLight = new THREE.DirectionalLight(0xd7ebff, 0.55);
 fillLight.position.set(42, 28, -28);
 scene.add(fillLight);
+
+// Soft, even nighttime ambient fill lights + warm covered playground glow
+const nightLightsGroup = new THREE.Group();
+const nightCourtLight1 = new THREE.PointLight(0xffe6bf, 22, 65, 1.15);
+nightCourtLight1.position.set(-4, 18, 14);
+const nightCourtLight2 = new THREE.PointLight(0xffe9c8, 18, 62, 1.15);
+nightCourtLight2.position.set(18, 17, 16);
+const nightCoveredLight = new THREE.PointLight(0xffdf99, 26, 26, 1.3);
+nightCoveredLight.position.set(-6, 3.3, 1.8);
+nightLightsGroup.add(nightCourtLight1, nightCourtLight2, nightCoveredLight);
+nightLightsGroup.visible = false;
+scene.add(nightLightsGroup);
 
 // ============================================================
 // 3. PROCEDURAL ARCHITECTURAL TEXTURES
@@ -753,6 +845,8 @@ const MAT = {
   creamWall: new THREE.MeshStandardMaterial({ color: 0xf1f0e5, roughness: 0.8 }),
   mintGreen: new THREE.MeshStandardMaterial({ color: 0x9acaa3, roughness: 0.74 }),
   mintLight: new THREE.MeshStandardMaterial({ color: 0xb2d8b8, roughness: 0.74 }),
+  appleGreenDark: new THREE.MeshStandardMaterial({ color: 0xa1d39a, roughness: 0.74 }),
+  appleGreenLight: new THREE.MeshStandardMaterial({ color: 0xd9e8bd, roughness: 0.76 }),
   fasciaGrey: new THREE.MeshStandardMaterial({ color: 0x627579, roughness: 0.65 }),
   roofGrey: new THREE.MeshStandardMaterial({ color: 0xc2c7ca, roughness: 0.88 }),
   hallRoofDark: new THREE.MeshStandardMaterial({ color: 0x3f4549, roughness: 0.9 }),
@@ -837,11 +931,11 @@ function createTopFasciaTexture() {
   ctx.fillRect(0, 0, canvas.width, 8);
   ctx.fillRect(0, canvas.height - 8, canvas.width, 8);
 
-  // Dark charcoal crisp lettering (leaving clean space on left for 3D thick crest)
+  // Dark charcoal crisp lettering in 標楷體 (DFKai-SB)
   ctx.fillStyle = '#1b272b';
-  ctx.font = 'bold 104px "DFKai-SB", "Noto Serif TC", "Microsoft JhengHei", serif';
+  ctx.font = 'bold 108px "標楷體", "DFKai-SB", "BiauKai", serif';
   ctx.textBaseline = 'middle';
-  ctx.fillText('粉嶺官立中學', 455, canvas.height / 2 + 6);
+  ctx.fillText('粉嶺官立中學', 450, canvas.height / 2 + 6);
 
   ctx.font = 'bold 62px "Segoe UI", Arial, sans-serif';
   ctx.fillText('Fanling Government Secondary School', 1130, canvas.height / 2 + 8);
@@ -913,11 +1007,11 @@ function createSideSignTexture(crestImg, planeW, planeH) {
     ctx.drawImage(crestImg, (canvasW - w) / 2, 120, w, h);
   }
 
-  // Vertical Chinese characters: 粉 嶺 官 立 中 學 (slightly more compact & shifted down)
+  // Vertical Chinese characters: 粉 嶺 官 立 中 學 in 標楷體 (DFKai-SB)
   const chars = ['粉', '嶺', '官', '立', '中', '學'];
   ctx.fillStyle = '#243033';
-  const cnSize = Math.round(canvasW * 0.29);
-  ctx.font = `bold ${cnSize}px "DFKai-SB", "BiauKai", "Noto Serif TC", "Microsoft JhengHei", serif`;
+  const cnSize = Math.round(canvasW * 0.30);
+  ctx.font = `bold ${cnSize}px "標楷體", "DFKai-SB", "BiauKai", serif`;
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   chars.forEach((ch, idx) => {
@@ -1854,8 +1948,9 @@ async function buildCampus() {
       const bx = spLeft + (b + 0.5) * bayW;
       const innerW = bayW - 0.42;
 
-      // Light mint-green spandrel panel (slightly recessed behind white frame)
-      spGroup.add(makeBox(innerW, 1.06, 0.28, MAT.mintGreen, bx, fy + 0.42 + 0.53, spFrontZ - 0.18));
+      // Alternating Light Apple-Green (1/F,3/F,5/F) & Deeper Apple-Green (2/F,4/F,6/F) spandrel panels!
+      const spandrelMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
+      spGroup.add(makeBox(innerW, 1.06, 0.28, spandrelMat, bx, fy + 0.42 + 0.53, spFrontZ - 0.18));
       // Subtle white window sill ledge
       spGroup.add(makeBox(innerW, 0.08, 0.34, MAT.whiteWall, bx, fy + 1.50, spFrontZ - 0.16, false, false));
 
@@ -1905,10 +2000,11 @@ async function buildCampus() {
   sideSignPlane.position.set(spLeft - 0.30, gFloorH + sideSignH / 2, spFrontZ - sideSignW / 2);
   spGroup.add(sideSignPlane);
 
-  // 2) Middle recessed window column on Left Side Wall (Z = -1.6 to +1.8, width 3.4m, 6 floors with projecting mint spandrels)
+  // 2) Middle recessed window column on Left Side Wall (Z = -1.6 to +1.8, width 3.4m, alternating apple-green spandrels!)
   for (let f = 0; f < upperFloors; f++) {
     const fy = gFloorH + f * floorH;
-    spGroup.add(makeBox(0.38, 1.08, 3.35, MAT.mintGreen, spLeft - 0.16, fy + 0.96, 0.1));
+    const spandrelMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
+    spGroup.add(makeBox(0.38, 1.08, 3.35, spandrelMat, spLeft - 0.16, fy + 0.96, 0.1));
     spGroup.add(makeBox(0.42, 0.36, 3.45, MAT.whiteWall, spLeft - 0.14, fy + 0.2, 0.1));
     const sideWin = new THREE.Mesh(new THREE.PlaneGeometry(3.28, 1.56), MAT.glassClassroom4);
     sideWin.rotation.y = -Math.PI / 2;
@@ -1925,10 +2021,11 @@ async function buildCampus() {
   spGroup.add(makeBox(0.14, 0.18, 3.8, MAT.pipeGrey, spLeft - 0.34, 3.4, -3.4, false, false));
   spGroup.add(makeBox(0.14, 6.2, 0.22, MAT.pipeGrey, spLeft - 0.34, 6.4, -5.0, false, false));
 
-  // Right side of Special Room Block (X = +4.0)
+  // Right side of Special Room Block (X = +4.0, alternating apple-green spandrels)
   for (let f = 0; f < upperFloors; f++) {
     const fy = gFloorH + f * floorH;
-    spGroup.add(makeBox(0.22, 1.08, 4.2, MAT.mintGreen, spLeft + spW - 0.08, fy + 0.95, 0.2));
+    const spandrelMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
+    spGroup.add(makeBox(0.22, 1.08, 4.2, spandrelMat, spLeft + spW - 0.08, fy + 0.95, 0.2));
     const rWin = new THREE.Mesh(new THREE.PlaneGeometry(4.1, 1.5), MAT.glassClassroom4);
     rWin.rotation.y = Math.PI / 2;
     rWin.position.set(spLeft + spW - 0.02, fy + 2.25, 0.2);
@@ -1938,7 +2035,7 @@ async function buildCampus() {
   campusGroup.add(spGroup);
 
   // ----------------------------------------------------------
-  // C. MAIN BACK CLASSROOM WING — 後座 7 層主課室翼
+  // C. MAIN BACK CLASSROOM WING — 後座課室大樓 (G/F + 7/F = 7 UPPER FLOORS, 1 FLOOR TALLER THAN SPECIAL ROOM BLOCK!)
   //    X: -18.0 to +30.0 (Width = 48.0m)
   //    Z: -15.2 to -5.2  (Depth = 10.0m)
   // ----------------------------------------------------------
@@ -1947,7 +2044,8 @@ async function buildCampus() {
   const backD = 10.0;
   const backLeft = -18.0;
   const backFrontZ = -5.2;
-  const backRoofY = spRoofY; // 23.2m
+  const backUpperFloors = 7; // 1/F to 7/F (Special Room Block is 1/F to 6/F!)
+  const backRoofY = gFloorH + backUpperFloors * floorH; // 26.4m
 
   // Main rear structural core (deeply recessed behind 2.3m open-air corridors so hallways, windows & doors show clearly!)
   const corrDepth = 2.3;
@@ -1971,23 +2069,35 @@ async function buildCampus() {
     backGroup.add(makeBox(0.36, backRoofY, corrDepth, MAT.whiteWall, cx, backRoofY / 2, backFrontZ - corrDepth / 2));
   }
 
-  for (let f = 0; f <= upperFloors; f++) {
+  for (let f = 0; f <= backUpperFloors; f++) {
     const fy = f === 0 ? 0 : gFloorH + (f - 1) * floorH;
     const h = f === 0 ? gFloorH : floorH;
-    // Corridor floor slab + ceiling underside
+
+    // 7/F (top floor): NO recessed parapet/windows/doors — tall flush cream wall on lower 60% + shallow gallery openings on upper 40%!
+    if (f === backUpperFloors) {
+      // Flush tall solid cream wall across the full width of the corridor bays (lower 1.85m)
+      backGroup.add(makeBox(corrTotalW + 0.36, 1.85, 0.32, MAT.whiteWall, corrStartX + corrTotalW / 2, fy + 0.925, backFrontZ - 0.16));
+      // Top beam above the 7/F gallery openings
+      backGroup.add(makeBox(corrTotalW + 0.36, 0.34, corrDepth, MAT.whiteWall, corrStartX + corrTotalW / 2, fy + h - 0.17, backFrontZ - corrDepth / 2));
+      // Shaded gallery floor & inner back wall for 7/F openings
+      backGroup.add(makeBox(corrTotalW, 0.24, corrDepth, MAT.whiteWall, corrStartX + corrTotalW / 2, fy + 1.72, backFrontZ - corrDepth / 2));
+      continue;
+    }
+
+    // Floors 1/F to 6/F: alternating Light Apple-Green (1,3,5) & Deeper Apple-Green (2,4,6), recessed per bay (zero Z-fighting!)
     if (f > 0) {
-      backGroup.add(makeBox(corrTotalW + 0.24, 0.32, corrDepth + 0.06, MAT.whiteWall, corrStartX + corrTotalW / 2, fy + 0.16, backFrontZ - corrDepth / 2));
-      // Alternating pale-cream & light-mint corridor parapet walls (matching real photo!)
-      const parapetMat = (f % 2 === 1) ? MAT.mintGreen : MAT.creamWall;
-      backGroup.add(makeBox(corrTotalW, 1.02, 0.22, parapetMat, corrStartX + corrTotalW / 2, fy + 0.32 + 0.51, backFrontZ - 0.11));
+      backGroup.add(makeBox(corrTotalW + 0.24, 0.32, corrDepth + 0.04, MAT.whiteWall, corrStartX + corrTotalW / 2, fy + 0.16, backFrontZ - corrDepth / 2));
     }
 
     for (let b = 0; b < corrBays; b++) {
       const bx = corrStartX + (b + 0.5) * corrBayW;
       const wallZ = backFrontZ - corrDepth + 0.05;
 
-      // Overhead white ceiling fluorescent light inside corridor
+      // Per-bay parapet cleanly between white piers (no coplanar overlap with white columns!)
       if (f > 0) {
+        const parapetMat = (f % 2 === 0) ? MAT.appleGreenDark : MAT.appleGreenLight;
+        backGroup.add(makeBox(corrBayW - 0.38, 1.02, 0.20, parapetMat, bx, fy + 0.32 + 0.51, backFrontZ - 0.16));
+        // Overhead white ceiling fluorescent light inside corridor
         backGroup.add(makeBox(1.1, 0.06, 0.18, lightStripMat, bx, fy + h - 0.14, backFrontZ - corrDepth * 0.5, false, false));
       }
 
@@ -1997,21 +2107,17 @@ async function buildCampus() {
       }
 
       // Bright interior corridor wall with REAL classroom windows AND green classroom doors!
-      // Classroom door (right side of bay on alternating/every bay)
       const hasDoor = (b % 2 === 0 || f === 0);
       if (hasDoor) {
-        // White door frame + green classroom door + small glass vision pane
         backGroup.add(makeBox(0.88, 2.15, 0.08, MAT.whiteWall, bx + 0.72, fy + 1.15, wallZ, false, false));
         backGroup.add(makeBox(0.76, 2.05, 0.10, MAT.doorGreen, bx + 0.72, fy + 1.12, wallZ + 0.03, false, false));
         backGroup.add(makeBox(0.32, 0.52, 0.12, MAT.glassDark, bx + 0.72, fy + 1.55, wallZ + 0.04, false, false));
 
-        // Classroom window beside the door
         const winW = corrBayW - 1.48;
         const cWin = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.32), MAT.glassClassroom4);
         cWin.position.set(bx - 0.45, fy + 1.72, wallZ + 0.05);
         backGroup.add(cWin);
       } else {
-        // Wide multi-pane classroom window spanning the full bay inside the corridor
         const winW = corrBayW - 0.52;
         const cWin = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.32), MAT.glassClassroom5);
         cWin.position.set(bx, fy + 1.72, wallZ + 0.05);
@@ -2025,51 +2131,67 @@ async function buildCampus() {
 
   // Far-right staircase bay (X = 26.8 to 30.0)
   backGroup.add(makeBox(0.4, backRoofY, 1.9, MAT.whiteWall, 29.8, backRoofY / 2, backFrontZ - 0.92));
-  for (let f = 0; f <= upperFloors; f++) {
+  for (let f = 0; f <= backUpperFloors; f++) {
     const fy = f === 0 ? 0 : gFloorH + (f - 1) * floorH;
+    if (f === backUpperFloors) {
+      // 7/F solid white parapet wall above staircase bay
+      backGroup.add(makeBox(3.2, floorH, 1.9, MAT.whiteWall, 28.4, fy + floorH / 2, backFrontZ - 0.92));
+      continue;
+    }
+    const stMat = (f % 2 === 0) ? MAT.appleGreenDark : MAT.appleGreenLight;
     backGroup.add(makeBox(3.1, 0.38, 1.85, MAT.whiteWall, 28.35, fy + 0.19, backFrontZ - 0.9));
-    backGroup.add(makeBox(3.0, 1.2, 0.22, MAT.mintGreen, 28.35, fy + 0.98, backFrontZ - 0.12));
+    backGroup.add(makeBox(3.0, 1.2, 0.22, stMat, 28.35, fy + 0.98, backFrontZ - 0.12));
     const stWin = new THREE.Mesh(new THREE.PlaneGeometry(2.9, 1.35), MAT.glassClassroom4);
     stWin.position.set(28.35, fy + 2.25, backFrontZ - 0.22);
     backGroup.add(stWin);
   }
 
-  // Top attic parapet + recessed clerestory openings
-  const atticH = 2.45;
-  backGroup.add(makeBox(backW, atticH, backD, MAT.whiteWall, backLeft + backW / 2, backRoofY + atticH / 2, -10.2));
-  for (let b = 0; b < 13; b++) {
-    const ox = -15.2 + b * 3.25;
-    backGroup.add(makeBox(2.3, 1.2, 0.24, MAT.corridorBack, ox, backRoofY + 1.2, backFrontZ + 0.02, false, false));
+  // Far-right LIFT SHAFT (電梯位: X = 30.0 to 33.0 — solid full-height green panels inside white concrete grid + top machine room!)
+  const liftW = 3.0;
+  const liftCX = 31.5;
+  backGroup.add(makeBox(liftW, backRoofY, backD, MAT.whiteWall, liftCX, backRoofY / 2, -10.2));
+  // Front structural white frame & full-height solid green lift shaft panels (G/F to 6/F, solid white on 7/F)
+  backGroup.add(makeBox(0.36, backRoofY, 0.45, MAT.whiteWall, 32.82, backRoofY / 2, backFrontZ - 0.18));
+  for (let f = 0; f < backUpperFloors; f++) {
+    const fy = f === 0 ? 0 : gFloorH + (f - 1) * floorH;
+    const fh = f === 0 ? gFloorH : floorH;
+    backGroup.add(makeBox(liftW, 0.38, 0.42, MAT.whiteWall, liftCX, fy + 0.19, backFrontZ - 0.18));
+    backGroup.add(makeBox(liftW - 0.48, fh - 0.44, 0.22, MAT.mintGreen, liftCX, fy + fh / 2 + 0.16, backFrontZ - 0.14));
   }
-  // Taller white stairwell tower at far-right end
-  backGroup.add(makeBox(2.8, 4.0, 4.2, MAT.whiteWall, 28.6, backRoofY + atticH + 2.0, -7.4));
+  // Lift machine room tower rising above the lift shaft (with small dark vent louver near top, matching physical model!)
+  backGroup.add(makeBox(3.0, 4.4, 4.4, MAT.whiteWall, liftCX, backRoofY + 2.2, -7.4));
+  backGroup.add(makeBox(0.85, 0.95, 0.18, MAT.glassDark, liftCX - 0.65, backRoofY + 2.35, backFrontZ + 0.02, false, false));
 
-  // Complete Green rooftop railing on Main Back Wing (including rear-right extension & right edge up to stairwell tower!)
-  const backRailY = backRoofY + atticH;
-  backGroup.add(buildRailing(backLeft, backFrontZ, 27.2, backFrontZ, backRailY, 1.25));
-  backGroup.add(buildRailing(backLeft, -15.2, 30.0, -15.2, backRailY, 1.25));
+  // Roof deck directly on top of 7/F (extended to cover lift shaft X = -18 to +33)
+  backGroup.add(makeBox(backW + liftW, 0.28, backD, MAT.whiteWall, backLeft + (backW + liftW) / 2, backRoofY + 0.14, -10.2));
+
+  // Complete Green rooftop railing directly on 7/F roof deck (wrapping around lift shaft too!)
+  const backRailY = backRoofY + 0.28;
+  backGroup.add(buildRailing(backLeft, backFrontZ, 29.9, backFrontZ, backRailY, 1.25));
+  backGroup.add(buildRailing(backLeft, -15.2, 33.0, -15.2, backRailY, 1.25));
   backGroup.add(buildRailing(backLeft, -15.2, backLeft, backFrontZ, backRailY, 1.25));
-  backGroup.add(buildRailing(30.0, -15.2, 30.0, -9.5, backRailY, 1.25));
+  backGroup.add(buildRailing(33.0, -15.2, 33.0, -9.6, backRailY, 1.25));
 
-  // Left side wall of Back Wing (X = -18.0, Z = -15.2 to -5.2) — mint-green panels + small square windows (matching reference!)
-  for (let f = 0; f < upperFloors; f++) {
+  // Left side wall of Back Wing (X = -18.0, Z = -15.2 to -5.2) — 7 upper floors alternating apple-green!
+  for (let f = 0; f < backUpperFloors; f++) {
     const fy = gFloorH + f * floorH;
-    backGroup.add(makeBox(0.28, 1.75, 9.6, MAT.mintGreen, backLeft - 0.1, fy + 1.25, -10.2));
+    const sideMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
+    backGroup.add(makeBox(0.28, 1.75, 9.6, sideMat, backLeft - 0.1, fy + 1.25, -10.2));
     backGroup.add(makeBox(0.36, 0.4, 9.8, MAT.whiteWall, backLeft - 0.08, fy + 0.2, -10.2));
-    // Small square corridor window near the right (front) side of the back wing
     backGroup.add(makeBox(0.22, 1.05, 1.35, MAT.glassDark, backLeft - 0.16, fy + 2.38, -6.4));
     backGroup.add(makeBox(0.22, 1.05, 1.35, MAT.glassDark, backLeft - 0.16, fy + 2.38, -14.0));
   }
 
-  // Back Facade (Z = -15.2)
+  // Back Facade (Z = -15.2) — 7 upper floors alternating apple-green!
   for (let b = 0; b < 14; b++) {
     const bx = backLeft + 1.8 + b * 3.4;
     backGroup.add(makeBox(0.36, backRoofY, 0.4, MAT.whiteWall, bx, backRoofY / 2, -15.25));
   }
-  for (let f = 0; f < upperFloors; f++) {
+  for (let f = 0; f < backUpperFloors; f++) {
     const fy = gFloorH + f * floorH;
+    const rearMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
     backGroup.add(makeBox(backW, 0.38, 0.34, MAT.whiteWall, backLeft + backW / 2, fy + 0.19, -15.22));
-    backGroup.add(makeBox(backW - 0.5, 1.05, 0.2, MAT.mintGreen, backLeft + backW / 2, fy + 0.92, -15.26));
+    backGroup.add(makeBox(backW - 0.5, 1.05, 0.2, rearMat, backLeft + backW / 2, fy + 0.92, -15.26));
     backGroup.add(makeBox(backW - 0.8, 1.4, 0.14, MAT.glassDark, backLeft + backW / 2, fy + 2.15, -15.30));
   }
 
@@ -2255,10 +2377,46 @@ async function buildCampus() {
     return g;
   }
 
-  campusGroup.add(buildFenceSegment(-31.2, 27.6, 27.5, 27.6));
+  // Front fence split for School Main Iron Gate at Carpark Entrance (X: -29.6 to -19.8)
+  campusGroup.add(buildFenceSegment(-31.2, 27.6, -29.6, 27.6));
+  campusGroup.add(buildFenceSegment(-19.8, 27.6, 27.5, 27.6));
   campusGroup.add(buildFenceSegment(27.5, 27.6, 40.5, 16.5));
   campusGroup.add(buildFenceSegment(40.5, 16.5, 40.5, -17.2));
   campusGroup.add(buildFenceSegment(-31.2, -17.2, -31.2, 27.6));
+
+  // School Double-Leaf Iron Gate (學校大鐵閘) at Carpark Entrance (Z = 27.6, X = -29.6 to -19.8)
+  const gateGroup = new THREE.Group();
+  const gateLeftX = -29.6;
+  const gateRightX = -19.8;
+  const gateW = gateRightX - gateLeftX; // 9.8m
+  const gateCX = (gateLeftX + gateRightX) / 2;
+  const gateZ = 27.6;
+  const gateH = 2.15;
+  const ironGateMat = new THREE.MeshStandardMaterial({ color: 0x2d4a3e, roughness: 0.45, metalness: 0.55 });
+
+  // Sturdy cream concrete gate pillars on left & right
+  gateGroup.add(makeBox(0.56, 2.45, 0.56, MAT.fencePost, gateLeftX, 1.225, gateZ));
+  gateGroup.add(makeBox(0.64, 0.14, 0.64, MAT.whiteWall, gateLeftX, 2.48, gateZ));
+  gateGroup.add(makeBox(0.56, 2.45, 0.56, MAT.fencePost, gateRightX, 1.225, gateZ));
+  gateGroup.add(makeBox(0.64, 0.14, 0.64, MAT.whiteWall, gateRightX, 2.48, gateZ));
+
+  // Horizontal steel rails (top, upper-mid, lower-mid, bottom)
+  [0.18, 0.72, 1.48, gateH].forEach((gy) => {
+    gateGroup.add(makeBox(gateW - 0.52, 0.08, 0.08, ironGateMat, gateCX, gy, gateZ));
+  });
+  // Center double-leaf meeting stiles & lock plate
+  gateGroup.add(makeBox(0.10, gateH, 0.10, ironGateMat, gateCX - 0.07, gateH / 2 + 0.06, gateZ));
+  gateGroup.add(makeBox(0.10, gateH, 0.10, ironGateMat, gateCX + 0.07, gateH / 2 + 0.06, gateZ));
+  gateGroup.add(makeBox(0.38, 0.36, 0.12, ironGateMat, gateCX, 1.08, gateZ));
+
+  // Closely spaced vertical iron pickets across both leaves
+  const picketCount = 34;
+  for (let i = 1; i < picketCount; i++) {
+    const px = gateLeftX + 0.28 + (i / picketCount) * (gateW - 0.56);
+    if (Math.abs(px - gateCX) < 0.18) continue;
+    gateGroup.add(makeBox(0.045, gateH - 0.06, 0.045, ironGateMat, px, gateH / 2 + 0.06, gateZ, false, false));
+  }
+  campusGroup.add(gateGroup);
 
   // Wooden benches
   [-11, -5, 1, 32.5, 36.0].forEach((bx, i) => {
@@ -2269,16 +2427,15 @@ async function buildCampus() {
     }
   });
 
-  // Trees around perimeter
+  // Trees around perimeter (cleared carpark driveway entrance so iron gate & driveway are unobstructed!)
   const treeList = [
-    [-23.6, 22.0, 1.35, 1],
+    [-16.2, 22.8, 1.35, 1],
     [8.2, 24.6, 1.55, 2],
     [28.8, 24.6, 1.65, 3],
     [32.5, 19.0, 1.4, 4],
     [38.5, -8.5, 1.6, 5],
     [39.5, -3.5, 1.45, 6],
     [36.0, -12.5, 1.5, 7],
-    [-27.8, 19.5, 1.25, 8],
     [-29.6, -16.4, 1.25, 9]
   ];
   treeList.forEach(([tx, tz, ts, seed]) => {
@@ -2293,24 +2450,69 @@ buildCampus();
 // ============================================================
 const CAMERA_PRESETS = {
   overview: { pos: [-34, 29, 54], target: [2, 9.5, 2] },
-  courts:   { pos: [4, 25, 42],   target: [5, 2, 14] },
-  hallRoof: { pos: [35, 24, 23],  target: [20, 9.5, 3.3] }
+  courts:   { pos: [4, 25, 42],   target: [5, 2, 14] }
 };
 
 let cameraAnim = null;
 
+function switchToPerspective() {
+  if (activeCamera === perspectiveCamera) return;
+  activeCamera = perspectiveCamera;
+  controls.object = perspectiveCamera;
+  controls.enableRotate = true;
+  controls.maxPolarAngle = Math.PI / 2 - 0.015;
+  controls.update();
+}
+
 function flyToView(viewKey) {
   if (droneMode) setDroneMode(false);
+  switchToPerspective();
+  orthoButtons.forEach((b) => b.classList.remove('active'));
   const preset = CAMERA_PRESETS[viewKey];
   if (!preset) return;
   cameraAnim = {
-    startPos: camera.position.clone(),
+    startPos: perspectiveCamera.position.clone(),
     endPos: new THREE.Vector3(...preset.pos),
     startTarget: controls.target.clone(),
     endTarget: new THREE.Vector3(...preset.target),
     t: 0
   };
 }
+
+// Four True Orthographic Engineering Views: Front, Right, Left, Top
+const ORTHO_VIEWS = {
+  front: { pos: [6, 13, 85],   target: [6, 13, 0],  zoom: 0.92 },
+  right: { pos: [95, 13, 4],   target: [6, 13, 4],  zoom: 0.92 },
+  left:  { pos: [-85, 13, 0],  target: [6, 13, 0],  zoom: 0.92 },
+  top:   { pos: [6, 110, 5.2], target: [6, 0, 5.2], zoom: 0.78 }
+};
+
+function setOrthoView(orthoKey) {
+  const cfg = ORTHO_VIEWS[orthoKey];
+  if (!cfg) return;
+  if (droneMode) setDroneMode(false);
+  controls.autoRotate = false;
+  btnAutoRotate.classList.remove('active');
+  cameraAnim = null;
+
+  viewButtons.forEach((b) => b.classList.remove('active'));
+  orthoButtons.forEach((b) => b.classList.toggle('active', b.dataset.ortho === orthoKey));
+
+  activeCamera = orthoCamera;
+  orthoCamera.position.set(...cfg.pos);
+  orthoCamera.zoom = cfg.zoom;
+  orthoCamera.updateProjectionMatrix();
+
+  controls.object = orthoCamera;
+  controls.target.set(...cfg.target);
+  controls.maxPolarAngle = Math.PI;
+  controls.update();
+}
+
+const orthoButtons = document.querySelectorAll('.ortho-btn');
+orthoButtons.forEach((btn) => {
+  btn.addEventListener('click', () => setOrthoView(btn.dataset.ortho));
+});
 
 const viewButtons = document.querySelectorAll('.view-btn');
 viewButtons.forEach((btn) => {
@@ -2324,31 +2526,69 @@ viewButtons.forEach((btn) => {
 const btnAutoRotate = document.getElementById('btn-autorotate');
 btnAutoRotate.addEventListener('click', () => {
   if (droneMode) setDroneMode(false);
+  switchToPerspective();
+  orthoButtons.forEach((b) => b.classList.remove('active'));
   controls.autoRotate = !controls.autoRotate;
   controls.autoRotateSpeed = 1.0;
   btnAutoRotate.classList.toggle('active', controls.autoRotate);
 });
 
-let studioMode = false;
-const btnLighting = document.getElementById('btn-lighting');
-btnLighting.addEventListener('click', () => {
-  studioMode = !studioMode;
-  btnLighting.classList.toggle('active', studioMode);
-  if (studioMode) {
-    skyMat.map = skyStudioTex;
-    skyMat.needsUpdate = true;
-    scene.fog.color.setHex(0xeef2f6);
-    sunLight.intensity = 1.25;
-    hemiLight.intensity = 1.25;
-    btnLighting.textContent = '💡 模型棚燈';
+// Sky / Lighting Modes: ☀️ 日間 (淺藍背景) | 🌤️ 晴天 (實景藍天白雲) | 🌙 夜間 (柔和均勻夜景)
+let currentSkyMode = 'day';
+const skyButtons = document.querySelectorAll('.sky-btn');
+
+function setSkyMode(mode) {
+  currentSkyMode = mode;
+  skyButtons.forEach((b) => b.classList.toggle('active', b.dataset.sky === mode));
+
+  const isNight = mode === 'night';
+  const isSunny = mode === 'sunny';
+
+  skyMat.map = isNight ? skyNightTex : (isSunny ? skySunnyTex : skyDayTex);
+  skyMat.needsUpdate = true;
+  nightLightsGroup.visible = isNight;
+
+  // Turn ON warm golden indoor lights inside all school classrooms, special rooms, corridors & hall at night!
+  const winGlowColor = isNight ? 0xffd570 : 0x000000;
+  [MAT.glassClassroom5, MAT.glassClassroom4, MAT.glassHall].forEach((m) => {
+    m.emissive.setHex(winGlowColor);
+    m.emissiveIntensity = isNight ? 0.92 : 0.0;
+  });
+  MAT.glassDark.emissive.setHex(winGlowColor);
+  MAT.glassDark.emissiveIntensity = isNight ? 0.62 : 0.0;
+
+  if (isNight) {
+    sunLight.color.setHex(0x88a8f0);
+    sunLight.intensity = 0.28;
+    hemiLight.color.setHex(0x284070);
+    hemiLight.groundColor.setHex(0x162238);
+    hemiLight.intensity = 0.45;
+    fillLight.intensity = 0.20;
+    renderer.toneMappingExposure = 0.94;
+    if (!lineMode) scene.fog = new THREE.Fog(0x101c36, 130, 280);
+  } else if (isSunny) {
+    sunLight.color.setHex(0xfff8e6);
+    sunLight.intensity = 1.65;
+    hemiLight.color.setHex(0xe8f4ff);
+    hemiLight.groundColor.setHex(0xa8c2ab);
+    hemiLight.intensity = 1.0;
+    fillLight.intensity = 0.52;
+    renderer.toneMappingExposure = 1.08;
+    if (!lineMode) scene.fog = null;
   } else {
-    skyMat.map = skyDayTex;
-    skyMat.needsUpdate = true;
-    scene.fog.color.setHex(0xd8ecfa);
+    sunLight.color.setHex(0xfffaf0);
     sunLight.intensity = 1.55;
+    hemiLight.color.setHex(0xf6fbff);
+    hemiLight.groundColor.setHex(0xa8c2ab);
     hemiLight.intensity = 1.05;
-    btnLighting.textContent = '☀️ 日光模式';
+    fillLight.intensity = 0.55;
+    renderer.toneMappingExposure = 1.06;
+    if (!lineMode) scene.fog = new THREE.Fog(0xd8ecfa, 125, 260);
   }
+}
+
+skyButtons.forEach((btn) => {
+  btn.addEventListener('click', () => setSkyMode(btn.dataset.sky));
 });
 
 controls.addEventListener('start', () => {
@@ -2356,13 +2596,13 @@ controls.addEventListener('start', () => {
 });
 
 // ============================================================
-// 9. MEASUREMENT MODE (CALIBRATED TO FLOOR PLAN: 1 COLUMN BAY 4.4u = 3750mm)
+// 9. MEASUREMENT MODE (INTERNAL CALIBRATION: 1 COLUMN BAY 4.4u = 3750mm)
 // ============================================================
-const MM_PER_UNIT = 3750 / 4.4; // 852.2727 mm per scene unit
+const MM_PER_UNIT = 3750 / 4.4;
 let measureMode = null; // null | 'distance' | 'angle'
-let measureUnit = 'm';  // 'mm' | 'cm' | 'm'
+let measureUnit = 'mm'; // default architectural drawing format (pure mm integer, no unit suffix)
 let pendingPoints = [];
-const completedMeasurements = []; // { type, points, group, labelEl, labelPos }
+const completedMeasurements = [];
 
 const measureGroup = new THREE.Group();
 scene.add(measureGroup);
@@ -2378,7 +2618,6 @@ const unitButtons = document.querySelectorAll('.unit-btn');
 const raycaster = new THREE.Raycaster();
 const pointerNDC = new THREE.Vector2();
 
-// Hover indicator sphere on 3D surfaces
 const hoverDot = new THREE.Mesh(
   new THREE.SphereGeometry(0.24, 16, 16),
   new THREE.MeshBasicMaterial({ color: 0x38bdf8, depthTest: false })
@@ -2387,7 +2626,6 @@ hoverDot.renderOrder = 999;
 hoverDot.visible = false;
 scene.add(hoverDot);
 
-// Temporary preview group for in-progress points & rubber-band line
 const previewGroup = new THREE.Group();
 scene.add(previewGroup);
 let previewLabelEl = null;
@@ -2395,7 +2633,7 @@ let previewLabelWorldPos = null;
 
 function formatLength(sceneUnits) {
   const mm = sceneUnits * MM_PER_UNIT;
-  if (measureUnit === 'mm') return `${Math.round(mm).toLocaleString()} mm`;
+  if (measureUnit === 'mm') return `${Math.round(mm)}`;
   if (measureUnit === 'cm') return `${(mm / 10).toFixed(1)} cm`;
   return `${(mm / 1000).toFixed(2)} m`;
 }
@@ -2412,8 +2650,7 @@ function makePinMarker(pos, color = 0xfacc15) {
 
 function makeMeasureLine(p1, p2, color = 0xfacc15) {
   const geo = new THREE.BufferGeometry().setFromPoints([p1, p2]);
-  const mat = new THREE.LineBasicMaterial({ color, depthTest: false });
-  const line = new THREE.Line(geo, mat);
+  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, depthTest: false }));
   line.renderOrder = 998;
   return line;
 }
@@ -2427,27 +2664,19 @@ function makeAngleArc(pA, pB, pC, color = 0x38bdf8) {
   v1.normalize();
   v2.normalize();
 
-  const radius = Math.min(len1, len2) * 0.32;
-  const clampedR = Math.max(0.6, Math.min(radius, 3.2));
+  const clampedR = Math.max(0.6, Math.min(Math.min(len1, len2) * 0.32, 3.2));
   const angle = Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1));
-  const segs = 24;
-  const pts = [];
-
-  // Orthogonal basis in plane of v1 and v2
   const normal = new THREE.Vector3().crossVectors(v1, v2);
   if (normal.lengthSq() < 1e-6) return null;
   normal.normalize();
   const u2 = new THREE.Vector3().crossVectors(normal, v1).normalize();
 
-  for (let i = 0; i <= segs; i++) {
-    const a = (i / segs) * angle;
-    const pt = pB.clone()
-      .addScaledVector(v1, Math.cos(a) * clampedR)
-      .addScaledVector(u2, Math.sin(a) * clampedR);
-    pts.push(pt);
+  const pts = [];
+  for (let i = 0; i <= 24; i++) {
+    const a = (i / 24) * angle;
+    pts.push(pB.clone().addScaledVector(v1, Math.cos(a) * clampedR).addScaledVector(u2, Math.sin(a) * clampedR));
   }
-  const geo = new THREE.BufferGeometry().setFromPoints(pts);
-  const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color, depthTest: false }));
+  const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color, depthTest: false }));
   line.renderOrder = 998;
   return line;
 }
@@ -2473,24 +2702,25 @@ function clearPreview() {
   previewLabelWorldPos = null;
 }
 
+function computeAngleDeg(pA, pB, pC) {
+  const v1 = new THREE.Vector3().subVectors(pA, pB).normalize();
+  const v2 = new THREE.Vector3().subVectors(pC, pB).normalize();
+  return THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1)));
+}
+
 function updatePreview(hoverPoint) {
   clearPreview();
   if (!measureMode || pendingPoints.length === 0) return;
 
   const pinColor = measureMode === 'distance' ? 0xfacc15 : 0x38bdf8;
   pendingPoints.forEach((pt) => previewGroup.add(makePinMarker(pt, pinColor)));
-
-  if (pendingPoints.length === 2) {
-    previewGroup.add(makeMeasureLine(pendingPoints[0], pendingPoints[1], pinColor));
-  }
-
+  if (pendingPoints.length === 2) previewGroup.add(makeMeasureLine(pendingPoints[0], pendingPoints[1], pinColor));
   if (!hoverPoint) return;
 
   if (measureMode === 'distance' && pendingPoints.length === 1) {
     previewGroup.add(makeMeasureLine(pendingPoints[0], hoverPoint, 0x34d399));
-    const d = pendingPoints[0].distanceTo(hoverPoint);
     previewLabelWorldPos = pendingPoints[0].clone().lerp(hoverPoint, 0.5);
-    previewLabelEl = createLabelElement(formatLength(d), 'preview-tag');
+    previewLabelEl = createLabelElement(formatLength(pendingPoints[0].distanceTo(hoverPoint)), 'preview-tag');
   } else if (measureMode === 'angle') {
     if (pendingPoints.length === 1) {
       previewGroup.add(makeMeasureLine(pendingPoints[0], hoverPoint, 0x38bdf8));
@@ -2498,39 +2728,15 @@ function updatePreview(hoverPoint) {
       previewGroup.add(makeMeasureLine(pendingPoints[1], hoverPoint, 0x38bdf8));
       const arc = makeAngleArc(pendingPoints[0], pendingPoints[1], hoverPoint, 0x38bdf8);
       if (arc) previewGroup.add(arc);
-      const deg = computeAngleDeg(pendingPoints[0], pendingPoints[1], hoverPoint);
       previewLabelWorldPos = pendingPoints[1].clone().add(new THREE.Vector3(0, 0.6, 0));
-      previewLabelEl = createLabelElement(`${deg.toFixed(1)}°`, 'preview-tag');
+      previewLabelEl = createLabelElement(`${computeAngleDeg(pendingPoints[0], pendingPoints[1], hoverPoint).toFixed(1)}°`, 'preview-tag');
     }
-  }
-}
-
-function computeAngleDeg(pA, pB, pC) {
-  const v1 = new THREE.Vector3().subVectors(pA, pB).normalize();
-  const v2 = new THREE.Vector3().subVectors(pC, pB).normalize();
-  return THREE.MathUtils.radToDeg(Math.acos(THREE.MathUtils.clamp(v1.dot(v2), -1, 1)));
-}
-
-function refreshAllMeasurementLabels() {
-  completedMeasurements.forEach((m) => {
-    if (m.type === 'distance') {
-      const dist = m.points[0].distanceTo(m.points[1]);
-      m.labelEl.textContent = formatLength(dist);
-    } else if (m.type === 'angle') {
-      const deg = computeAngleDeg(m.points[0], m.points[1], m.points[2]);
-      m.labelEl.textContent = `${deg.toFixed(1)}°`;
-    }
-  });
-  // Refresh readout card if last measurement exists
-  if (completedMeasurements.length > 0) {
-    showMeasurementReadout(completedMeasurements[completedMeasurements.length - 1]);
   }
 }
 
 function showMeasurementReadout(m) {
   if (m.type === 'distance') {
-    const p1 = m.points[0];
-    const p2 = m.points[1];
+    const [p1, p2] = m.points;
     const dist = p1.distanceTo(p2);
     const horiz = Math.hypot(p2.x - p1.x, p2.z - p1.z);
     const vert = Math.abs(p2.y - p1.y);
@@ -2539,12 +2745,18 @@ function showMeasurementReadout(m) {
       `<div class="val-sub">水平：${formatLength(horiz)} ｜ 高度差：${formatLength(vert)}</div>`;
   } else if (m.type === 'angle') {
     const deg = computeAngleDeg(m.points[0], m.points[1], m.points[2]);
-    const d1 = m.points[0].distanceTo(m.points[1]);
-    const d2 = m.points[2].distanceTo(m.points[1]);
     readoutEl.innerHTML =
       `<div>夾角：<span class="val-main" style="color:#0284c7;">${deg.toFixed(1)}°</span></div>` +
-      `<div class="val-sub">邊 1：${formatLength(d1)} ｜ 邊 2：${formatLength(d2)}</div>`;
+      `<div class="val-sub">邊 1：${formatLength(m.points[0].distanceTo(m.points[1]))} ｜ 邊 2：${formatLength(m.points[2].distanceTo(m.points[1]))}</div>`;
   }
+}
+
+function refreshAllMeasurementLabels() {
+  completedMeasurements.forEach((m) => {
+    if (m.type === 'distance') m.labelEl.textContent = formatLength(m.points[0].distanceTo(m.points[1]));
+    else if (m.type === 'angle') m.labelEl.textContent = `${computeAngleDeg(m.points[0], m.points[1], m.points[2]).toFixed(1)}°`;
+  });
+  if (completedMeasurements.length > 0) showMeasurementReadout(completedMeasurements[completedMeasurements.length - 1]);
 }
 
 function setMeasureMode(mode) {
@@ -2552,18 +2764,13 @@ function setMeasureMode(mode) {
   pendingPoints = [];
   clearPreview();
   hoverDot.visible = false;
-
   btnDist.classList.toggle('measure-active', measureMode === 'distance');
   btnAngle.classList.toggle('measure-active', measureMode === 'angle');
   container.classList.toggle('measuring', measureMode !== null);
 
-  if (measureMode === 'distance') {
-    readoutEl.textContent = '請點擊模型上的「起點」，再點擊「終點」（拖曳仍可旋轉視角）。';
-  } else if (measureMode === 'angle') {
-    readoutEl.textContent = '請依序點擊 3 點：第 1 點 → 頂點（轉角）→ 第 3 點。';
-  } else if (completedMeasurements.length === 0) {
-    readoutEl.textContent = '點選「兩點距離」或「角度測量」，再點擊模型表面即可量度。';
-  }
+  if (measureMode === 'distance') readoutEl.textContent = '請點擊模型上的「起點」，再點擊「終點」（拖曳仍可旋轉視角）。';
+  else if (measureMode === 'angle') readoutEl.textContent = '請依序點擊 3 點：第 1 點 → 頂點（轉角）→ 第 3 點。';
+  else if (completedMeasurements.length === 0) readoutEl.textContent = '點選「兩點距離」或「角度測量」，再點擊模型表面即可量度。';
 }
 
 btnDist.addEventListener('click', () => setMeasureMode('distance'));
@@ -2588,11 +2795,8 @@ btnUndo.addEventListener('click', () => {
   if (!last) return;
   measureGroup.remove(last.group);
   last.labelEl.remove();
-  if (completedMeasurements.length > 0) {
-    showMeasurementReadout(completedMeasurements[completedMeasurements.length - 1]);
-  } else {
-    readoutEl.textContent = '已復原，可繼續量度。';
-  }
+  if (completedMeasurements.length > 0) showMeasurementReadout(completedMeasurements[completedMeasurements.length - 1]);
+  else readoutEl.textContent = '已復原，可繼續量度。';
 });
 
 btnClear.addEventListener('click', () => {
@@ -2610,8 +2814,8 @@ function raycastCampus(clientX, clientY) {
   const rect = renderer.domElement.getBoundingClientRect();
   pointerNDC.x = ((clientX - rect.left) / rect.width) * 2 - 1;
   pointerNDC.y = -((clientY - rect.top) / rect.height) * 2 + 1;
-  raycaster.setFromCamera(pointerNDC, camera);
-  const hits = raycaster.intersectObjects(campusGroup.children, true);
+  raycaster.setFromCamera(pointerNDC, activeCamera);
+  const hits = raycaster.intersectObjects(campusGroup.children, true).filter((h) => !h.object.userData.isEdgeLine);
   return hits.length > 0 ? hits[0].point.clone() : null;
 }
 
@@ -2636,11 +2840,10 @@ renderer.domElement.addEventListener('pointerup', (e) => {
   if (!measureMode || e.button !== 0 || !pointerDownXY) return;
   const moveDist = Math.hypot(e.clientX - pointerDownXY.x, e.clientY - pointerDownXY.y);
   pointerDownXY = null;
-  if (moveDist > 5) return; // User was dragging to orbit, not clicking!
+  if (moveDist > 5) return;
 
   const pt = raycastCampus(e.clientX, e.clientY);
   if (!pt) return;
-
   pendingPoints.push(pt);
 
   if (measureMode === 'distance') {
@@ -2650,17 +2853,11 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     } else if (pendingPoints.length === 2) {
       const [p1, p2] = pendingPoints;
       const g = new THREE.Group();
-      g.add(makePinMarker(p1, 0xfacc15));
-      g.add(makePinMarker(p2, 0xfacc15));
-      g.add(makeMeasureLine(p1, p2, 0xfacc15));
+      g.add(makePinMarker(p1, 0xfacc15), makePinMarker(p2, 0xfacc15), makeMeasureLine(p1, p2, 0xfacc15));
       measureGroup.add(g);
-
-      const mid = p1.clone().lerp(p2, 0.5);
-      const labelEl = createLabelElement(formatLength(p1.distanceTo(p2)));
-      const record = { type: 'distance', points: [p1, p2], group: g, labelEl, labelPos: mid };
+      const record = { type: 'distance', points: [p1, p2], group: g, labelEl: createLabelElement(formatLength(p1.distanceTo(p2))), labelPos: p1.clone().lerp(p2, 0.5) };
       completedMeasurements.push(record);
       showMeasurementReadout(record);
-
       pendingPoints = [];
       clearPreview();
     }
@@ -2674,35 +2871,25 @@ renderer.domElement.addEventListener('pointerup', (e) => {
     } else if (pendingPoints.length === 3) {
       const [pA, pB, pC] = pendingPoints;
       const g = new THREE.Group();
-      g.add(makePinMarker(pA, 0x38bdf8));
-      g.add(makePinMarker(pB, 0xf97316));
-      g.add(makePinMarker(pC, 0x38bdf8));
-      g.add(makeMeasureLine(pA, pB, 0x38bdf8));
-      g.add(makeMeasureLine(pB, pC, 0x38bdf8));
+      g.add(makePinMarker(pA, 0x38bdf8), makePinMarker(pB, 0xf97316), makePinMarker(pC, 0x38bdf8), makeMeasureLine(pA, pB, 0x38bdf8), makeMeasureLine(pB, pC, 0x38bdf8));
       const arc = makeAngleArc(pA, pB, pC, 0x38bdf8);
       if (arc) g.add(arc);
       measureGroup.add(g);
-
-      const deg = computeAngleDeg(pA, pB, pC);
-      const labelPos = pB.clone().add(new THREE.Vector3(0, 0.7, 0));
-      const labelEl = createLabelElement(`${deg.toFixed(1)}°`, 'angle-tag');
-      const record = { type: 'angle', points: [pA, pB, pC], group: g, labelEl, labelPos };
+      const record = { type: 'angle', points: [pA, pB, pC], group: g, labelEl: createLabelElement(`${computeAngleDeg(pA, pB, pC).toFixed(1)}°`, 'angle-tag'), labelPos: pB.clone().add(new THREE.Vector3(0, 0.7, 0)) };
       completedMeasurements.push(record);
       showMeasurementReadout(record);
-
       pendingPoints = [];
       clearPreview();
     }
   }
 });
 
-// Project 3D label positions onto 2D viewport each frame
 const projVec = new THREE.Vector3();
 function updateFloatingLabels() {
   const w = window.innerWidth;
   const h = window.innerHeight;
   const place = (el, worldPos) => {
-    projVec.copy(worldPos).project(camera);
+    projVec.copy(worldPos).project(activeCamera);
     if (projVec.z > 1) {
       el.style.display = 'none';
     } else {
@@ -2712,9 +2899,7 @@ function updateFloatingLabels() {
     }
   };
   completedMeasurements.forEach((m) => place(m.labelEl, m.labelPos));
-  if (previewLabelEl && previewLabelWorldPos) {
-    place(previewLabelEl, previewLabelWorldPos);
-  }
+  if (previewLabelEl && previewLabelWorldPos) place(previewLabelEl, previewLabelWorldPos);
 }
 
 // ============================================================
@@ -2755,6 +2940,10 @@ document.querySelectorAll('.drone-hold-btn').forEach((btn) => {
 });
 
 function setDroneMode(enabled) {
+  if (enabled) {
+    switchToPerspective();
+    orthoButtons.forEach((b) => b.classList.remove('active'));
+  }
   droneMode = enabled;
   btnDrone.classList.toggle('drone-active', droneMode);
   droneHud.classList.toggle('visible', droneMode);
@@ -2900,7 +3089,70 @@ function updateDrone(dt) {
 }
 
 // ============================================================
-// 11. ANIMATION LOOP & RESIZE
+// 11. WIREFRAME / LINE-ONLY MODE (線框圖 — PURE COLORLESS HIDDEN-LINE BLACK ON WHITE!)
+// ============================================================
+let lineMode = false;
+let lineEdgesBuilt = false;
+const originalMaterials = new Map();
+const edgeLines = [];
+
+// Pure colorless depth-only occluder (writes depth to hide back lines, writes ZERO color so pure white background shows!)
+const hiddenLineWhiteMat = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: true,
+  polygonOffset: true,
+  polygonOffsetFactor: 1.5,
+  polygonOffsetUnits: 1.5
+});
+const cadEdgeLineMat = new THREE.LineBasicMaterial({ color: 0x0f172a, toneMapped: false });
+
+function ensureLineEdgesBuilt() {
+  if (lineEdgesBuilt) return;
+  const meshes = [];
+  campusGroup.traverse((obj) => {
+    if (obj.isMesh && obj.geometry) meshes.push(obj);
+  });
+  meshes.forEach((mesh) => {
+    originalMaterials.set(mesh, mesh.material);
+    const edgesGeo = new THREE.EdgesGeometry(mesh.geometry, 20);
+    const lineSeg = new THREE.LineSegments(edgesGeo, cadEdgeLineMat);
+    lineSeg.userData.isEdgeLine = true;
+    lineSeg.visible = false;
+    mesh.add(lineSeg);
+    edgeLines.push(lineSeg);
+  });
+  lineEdgesBuilt = true;
+}
+
+const btnLineMode = document.getElementById('btn-line-mode');
+function setLineMode(enabled) {
+  ensureLineEdgesBuilt();
+  lineMode = enabled;
+  btnLineMode.classList.toggle('active', lineMode);
+  btnLineMode.textContent = lineMode ? '🎨 返回彩色模型' : '✏️ 線框圖';
+
+  originalMaterials.forEach((origMat, mesh) => {
+    mesh.material = lineMode ? hiddenLineWhiteMat : origMat;
+  });
+  edgeLines.forEach((l) => { l.visible = lineMode; });
+
+  skyDome.visible = !lineMode;
+  if (lineMode) {
+    renderer.toneMapping = THREE.NoToneMapping;
+    scene.background = new THREE.Color(0xffffff);
+    scene.fog = null;
+  } else {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    scene.background = null;
+    const fogHex = currentSkyMode === 'night' ? 0x142240 : (currentSkyMode === 'sunny' ? 0xaed6fb : 0xd8ecfa);
+    scene.fog = new THREE.Fog(fogHex, 125, 270);
+  }
+}
+
+btnLineMode.addEventListener('click', () => setLineMode(!lineMode));
+
+// ============================================================
+// 12. ANIMATION LOOP & RESIZE
 // ============================================================
 const clock = new THREE.Clock();
 
@@ -2922,25 +3174,31 @@ function animate() {
   if (droneMode) {
     updateDrone(dt);
   } else {
-    if (cameraAnim) {
+    if (cameraAnim && activeCamera === perspectiveCamera) {
       cameraAnim.t = Math.min(1, cameraAnim.t + dt * 1.8);
       const ease = 1 - Math.pow(1 - cameraAnim.t, 3);
-      camera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, ease);
+      perspectiveCamera.position.lerpVectors(cameraAnim.startPos, cameraAnim.endPos, ease);
       controls.target.lerpVectors(cameraAnim.startTarget, cameraAnim.endTarget, ease);
       if (cameraAnim.t >= 1) cameraAnim = null;
     }
     controls.update();
   }
 
-  renderer.render(scene, camera);
+  renderer.render(scene, activeCamera);
   updateFloatingLabels();
 }
 
 animate();
 
 window.addEventListener('resize', () => {
-  camera.aspect = window.innerWidth / window.innerHeight;
-  camera.updateProjectionMatrix();
+  const aspect = window.innerWidth / window.innerHeight;
+  perspectiveCamera.aspect = aspect;
+  perspectiveCamera.updateProjectionMatrix();
+  orthoCamera.left = (-ORTHO_FRUSTUM * aspect) / 2;
+  orthoCamera.right = (ORTHO_FRUSTUM * aspect) / 2;
+  orthoCamera.top = ORTHO_FRUSTUM / 2;
+  orthoCamera.bottom = -ORTHO_FRUSTUM / 2;
+  orthoCamera.updateProjectionMatrix();
   renderer.setSize(window.innerWidth, window.innerHeight);
 });
 
