@@ -1757,16 +1757,24 @@ async function buildCampus() {
   // Left Driveway & Carpark (clean grey asphalt, white parking bays ONLY — NO yellow lines or text)
   campusGroup.add(makeBox(13.5, 0.1, 46, MAT.asphalt, -24.75, -0.01, 5.2, false, true));
 
-  // Clean white parking bay markings on far-left driveway
+  // Complete closed rectangular parking bays on BOTH left & right sides (8 bays per side = 16 total!)
   const whiteLineMat = new THREE.MeshBasicMaterial({ color: 0xf4f7f9 });
-  const parkStartZ = -13.5;
-  const bayDepth = 2.6;
-  const bayWidth = 5.2;
-  const parkX = -27.2;
-  campusGroup.add(makeBox(0.14, 0.02, bayDepth * 5, whiteLineMat, parkX - bayWidth / 2, 0.05, parkStartZ + (bayDepth * 5) / 2, false, false));
-  for (let i = 0; i <= 5; i++) {
-    campusGroup.add(makeBox(bayWidth, 0.02, 0.14, whiteLineMat, parkX, 0.05, parkStartZ + i * bayDepth, false, false));
-  }
+  const parkStartZ = -14.0;
+  const bayCountPerSide = 8;
+  const bayDepth = 2.3;
+  const bayWidth = 4.2;
+  const totalParkLen = bayCountPerSide * bayDepth;
+  const parkMidZ = parkStartZ + totalParkLen / 2;
+
+  [-28.5, -20.5].forEach((colCenterX) => {
+    // Both left & right closing longitudinal lines (complete closed rectangles!)
+    campusGroup.add(makeBox(0.14, 0.02, totalParkLen + 0.14, whiteLineMat, colCenterX - bayWidth / 2, 0.05, parkMidZ, false, false));
+    campusGroup.add(makeBox(0.14, 0.02, totalParkLen + 0.14, whiteLineMat, colCenterX + bayWidth / 2, 0.05, parkMidZ, false, false));
+    // 9 horizontal divider lines forming 8 complete rectangular bays
+    for (let i = 0; i <= bayCountPerSide; i++) {
+      campusGroup.add(makeBox(bayWidth + 0.14, 0.02, 0.14, whiteLineMat, colCenterX, 0.05, parkStartZ + i * bayDepth, false, false));
+    }
+  });
 
   // Front brick sidewalk, road & hedge strip
   campusGroup.add(makeBox(74, 0.12, 3.2, MAT.sidewalkBrick, 5, 0.02, 29.3, false, true));
@@ -2036,11 +2044,12 @@ async function buildCampus() {
   // Taller white stairwell tower at far-right end
   backGroup.add(makeBox(2.8, 4.0, 4.2, MAT.whiteWall, 28.6, backRoofY + atticH + 2.0, -7.4));
 
-  // Green rooftop railing on Main Back Wing
+  // Complete Green rooftop railing on Main Back Wing (including rear-right extension & right edge up to stairwell tower!)
   const backRailY = backRoofY + atticH;
   backGroup.add(buildRailing(backLeft, backFrontZ, 27.2, backFrontZ, backRailY, 1.25));
-  backGroup.add(buildRailing(backLeft, -15.2, 27.2, -15.2, backRailY, 1.25));
+  backGroup.add(buildRailing(backLeft, -15.2, 30.0, -15.2, backRailY, 1.25));
   backGroup.add(buildRailing(backLeft, -15.2, backLeft, backFrontZ, backRailY, 1.25));
+  backGroup.add(buildRailing(30.0, -15.2, 30.0, -9.5, backRailY, 1.25));
 
   // Left side wall of Back Wing (X = -18.0, Z = -15.2 to -5.2) — mint-green panels + small square windows (matching reference!)
   for (let f = 0; f < upperFloors; f++) {
@@ -2270,7 +2279,7 @@ async function buildCampus() {
     [39.5, -3.5, 1.45, 6],
     [36.0, -12.5, 1.5, 7],
     [-27.8, 19.5, 1.25, 8],
-    [-28.5, -15.0, 1.35, 9]
+    [-29.6, -16.4, 1.25, 9]
   ];
   treeList.forEach(([tx, tz, ts, seed]) => {
     campusGroup.add(buildTree(tx, tz, ts, seed));
