@@ -2265,8 +2265,37 @@ async function buildCampus() {
   spGroup.add(makeBox(0.14, 0.18, 4.2, MAT.pipeGrey, spLeft - 0.34, 3.4, -3.6, false, false));
   spGroup.add(makeBox(0.14, 6.2, 0.22, MAT.pipeGrey, spLeft - 0.34, 6.4, -5.4, false, false));
 
-  // Right side of Special Room Block (X = +8.25, clean cream wall facing courtyard matching drone photo!)
-  spGroup.add(makeBox(0.24, spRoofY, spD, MAT.creamWall, spRight - 0.08, spRoofY / 2, 0));
+  // RIGHT SIDE WALL OF SPECIAL ROOM BLOCK (X = +8.25, Z = -6.0 to +6.0 — matching close-up photo!)
+  // Ground Floor (Y = 0 to gFloorH): OPEN walk-through from Z = -1.6 to +5.76 into Covered Playground!
+  const rightFrontW = 3.6; // Z = +2.4 to +6.0 (solid pier on 1/F–6/F ONLY, open walkway below!)
+  spGroup.add(makeBox(0.32, spRoofY - gFloorH, rightFrontW, MAT.creamWall, spRight - 0.12, gFloorH + (spRoofY - gFloorH) / 2, spFrontZ - rightFrontW / 2));
+  // Overhead beam above the G/F walk-through opening
+  spGroup.add(makeBox(0.38, 0.42, 7.6, MAT.whiteWall, spRight - 0.14, gFloorH - 0.21, 2.2));
+
+  // Middle recessed window + alternating apple-green spandrel bay (1/F–6/F, Z = -1.6 to +2.4, width 4.0m)
+  const rightWinZ = 0.4;
+  const rightWinW = 4.0;
+  for (let f = 0; f < upperFloors; f++) {
+    const fy = gFloorH + f * floorH;
+    const spandrelMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
+    spGroup.add(makeBox(0.42, 0.36, rightWinW + 0.08, MAT.whiteWall, spRight - 0.14, fy + 0.18, rightWinZ));
+    spGroup.add(makeBox(0.36, 1.12, rightWinW, spandrelMat, spRight - 0.16, fy + 0.92, rightWinZ));
+    spGroup.add(makeBox(0.38, 0.08, rightWinW, MAT.whiteWall, spRight - 0.15, fy + 1.50, rightWinZ, false, false));
+    const rightSideWin = new THREE.Mesh(new THREE.PlaneGeometry(rightWinW - 0.12, 1.56), MAT.glassClassroom4);
+    rightSideWin.rotation.y = Math.PI / 2;
+    rightSideWin.position.set(spRight - 0.24, fy + 2.30, rightWinZ);
+    spGroup.add(rightSideWin);
+    // Wall-mounted AC box on 3/F matching close-up photo
+    if (f === 2) {
+      spGroup.add(makeBox(0.42, 0.44, 0.62, MAT.acGrey, spRight + 0.06, fy + 1.25, rightWinZ - 1.55));
+    }
+  }
+
+  // Rear solid cream wall pier (Z = -6.0 to -1.6, full height G/F–6/F) + recessed G/F doorway by the ramp
+  const rightRearW = 4.4;
+  spGroup.add(makeBox(0.32, spRoofY, rightRearW, MAT.creamWall, spRight - 0.12, spRoofY / 2, -6.0 + rightRearW / 2));
+  spGroup.add(makeBox(0.10, 2.25, 1.15, MAT.metalDark, spRight + 0.02, 1.45, -3.15, false, false));
+  spGroup.add(makeBox(0.08, spRoofY - 0.3, 0.08, downpipeMat, spRight + 0.05, spRoofY / 2, -5.65, false, false));
 
   campusGroup.add(spGroup);
 
