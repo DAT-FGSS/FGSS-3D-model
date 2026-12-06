@@ -126,13 +126,13 @@
     /* Right control panel */
     .hud-panel {
       position: absolute;
-      top: 16px;
+      top: 14px;
       right: 16px;
       z-index: 10;
       width: 236px;
-      max-height: calc(100% - 88px);
+      max-height: calc(100% - 28px);
       overflow-y: auto;
-      padding: 12px;
+      padding: 10px 12px;
       background: rgba(255, 255, 255, 0.88);
       backdrop-filter: blur(12px);
       -webkit-backdrop-filter: blur(12px);
@@ -145,7 +145,7 @@
       font-weight: 700;
       letter-spacing: 0.8px;
       color: #64748b;
-      margin-bottom: 7px;
+      margin-bottom: 5px;
       display: flex;
       justify-content: space-between;
       align-items: center;
@@ -194,7 +194,7 @@
     .divider {
       height: 1px;
       background: rgba(148, 163, 184, 0.3);
-      margin: 10px 0;
+      margin: 7px 0;
     }
     .toggle-row {
       display: grid;
@@ -481,7 +481,7 @@
   <aside class="hud-panel">
     <div class="hud-section-title">預設視角</div>
     <div class="btn-grid">
-      <button class="view-btn active" data-view="overview">🏫 模型全景（鳥瞰）</button>
+      <button class="view-btn active" data-view="overview">🏫 模型全景</button>
       <button class="view-btn" data-view="courts">🏀 主／副籃球場</button>
     </div>
 
@@ -524,14 +524,16 @@
     <div class="divider"></div>
 
     <div class="hud-section-title">顯示控制</div>
-    <div class="unit-row" style="margin-top:0;margin-bottom:6px;">
-      <button class="mini-btn sky-btn active" data-sky="day">☀️ 日間</button>
-      <button class="mini-btn sky-btn" data-sky="sunny">🌤️ 晴天</button>
+    <div class="toggle-row" style="margin-top:0;margin-bottom:6px;">
+      <button class="mini-btn sky-btn active" data-sky="sunny">🌤️ 晴天</button>
       <button class="mini-btn sky-btn" data-sky="night">🌙 夜間</button>
     </div>
     <div class="toggle-row">
       <button id="btn-drone" class="mini-btn">🚁 無人機</button>
       <button id="btn-autorotate" class="mini-btn">🔄 自動旋轉</button>
+    </div>
+    <div style="margin-top:6px;">
+      <button id="btn-walk" class="mini-btn" style="width:100%;border-color:rgba(10,122,79,0.42);color:#0A7A4F;background:#ecfdf5;font-weight:700;">🚶 走進校園（第一人稱）</button>
     </div>
     <div style="margin-top:6px;">
       <button id="btn-anniversary" class="mini-btn" style="width:100%;border-color:rgba(217,119,6,0.35);color:#b45309;background:#fffbeb;">🎉 35周年校慶</button>
@@ -558,6 +560,18 @@
       <button class="speed-btn" data-speed="2.0">快</button>
     </span>
     <button id="btn-drone-exit" class="speed-btn" style="background:#dc2626;border-color:#f87171;">結束飛行</button>
+  </div>
+
+  <!-- First-Person Walk-In Campus HUD -->
+  <div id="walk-hud" class="drone-hud">
+    <span class="drone-badge" style="background:#0A7A4F;">🚶 走進校園</span>
+    <span class="drone-speed-group">
+      <button class="speed-btn walk-spot-btn" data-spot="gate">🚪 校門起點</button>
+      <button class="speed-btn walk-spot-btn" data-spot="court">🏀 籃球場</button>
+      <button class="speed-btn walk-spot-btn" data-spot="covered">🏫 有蓋操場</button>
+      <button class="speed-btn walk-spot-btn" data-spot="courtyard">⛺ 中庭帳篷</button>
+    </span>
+    <button id="btn-walk-exit" class="speed-btn" style="background:#dc2626;border-color:#f87171;">結束漫步</button>
   </div>
 
   <footer class="hud-footer" id="hud-footer">
@@ -698,13 +712,13 @@ function createSkyTexture(mode = 'day') {
   return tex;
 }
 
-const skyDayTex = createSkyTexture('day');
-let skySunnyTex = null;
+const skySunnyTex = createSkyTexture('sunny');
 let skyNightTex = null;
-const skyMat = new THREE.MeshBasicMaterial({ map: skyDayTex, side: THREE.BackSide, depthWrite: false, fog: false });
+const skyMat = new THREE.MeshBasicMaterial({ map: skySunnyTex, side: THREE.BackSide, depthWrite: false, fog: false });
 const skyDome = new THREE.Mesh(new THREE.SphereGeometry(240, 32, 20), skyMat);
 scene.add(skyDome);
-scene.fog = new THREE.Fog(0xd8ecfa, 125, 260);
+// Subtle crisp daytime atmospheric mist at far horizon for realistic aerial perspective
+scene.fog = new THREE.Fog(0xbee0fb, 145, 295);
 
 const perspectiveCamera = new THREE.PerspectiveCamera(
   40,
@@ -730,12 +744,13 @@ const camera = perspectiveCamera; // alias kept for perspective/drone code
 
 const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance', preserveDrawingBuffer: false });
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.75)); // Crisp & smooth on classroom PCs
+renderer.outputColorSpace = THREE.SRGBColorSpace;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.shadowMap.autoUpdate = false; // Cached shadow map for high 60fps performance!
+renderer.shadowMap.autoUpdate = false; // Cached shadow map (baked static shadows for 60fps!)
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.02;
 container.appendChild(renderer.domElement);
 
 const controls = new OrbitControls(camera, renderer.domElement);
@@ -752,39 +767,93 @@ controls.maxDistance = 175;
 controls.target.set(10, 9.5, 4);
 controls.update();
 
-// Crisp IBL Sky Environment Reflection (makes windows, aluminum mullions & metal frames reflect natural sky!)
+// Procedural True HDRI Environment Map (Float32 Equirectangular aligned with 3/4 raking sun!)
+function createProceduralHDRI() {
+  const w = 128, h = 64;
+  const data = new Float32Array(w * h * 4);
+  const sunDir = new THREE.Vector3(56, 48, 38).normalize();
+  const dir = new THREE.Vector3();
+  for (let y = 0; y < h; y++) {
+    const v = (y + 0.5) / h; // 0 = top (zenith), 1 = bottom (nadir)
+    const theta = v * Math.PI;
+    const sinT = Math.sin(theta);
+    const cosT = Math.cos(theta);
+    for (let x = 0; x < w; x++) {
+      const u = (x + 0.5) / w;
+      const phi = u * Math.PI * 2;
+      dir.set(-Math.cos(phi) * sinT, cosT, Math.sin(phi) * sinT);
+
+      let r, g, b;
+      if (cosT >= 0) {
+        // Sky hemisphere: rich zenith blue -> crisp bright horizon
+        const t = Math.pow(1 - cosT, 2.2);
+        r = 0.34 + t * 0.68;
+        g = 0.64 + t * 0.44;
+        b = 1.15 + t * 0.08;
+      } else {
+        // Ground bounce hemisphere (warm concrete/turf bounce)
+        const gt = Math.min(1, -cosT * 2.5);
+        r = 0.48 - gt * 0.24;
+        g = 0.52 - gt * 0.22;
+        b = 0.46 - gt * 0.24;
+      }
+      // HDR Sun disc + atmospheric halo (values > 1.0 for realistic specular highlights on glass & metal!)
+      const dotSun = Math.max(0, dir.dot(sunDir));
+      const halo = Math.pow(dotSun, 12) * 0.85;
+      const disc = Math.pow(dotSun, 180) * 7.5;
+      r += (halo + disc) * 1.05;
+      g += (halo + disc) * 0.98;
+      b += (halo + disc) * 0.86;
+
+      const idx = (y * w + x) * 4;
+      data[idx] = r;
+      data[idx + 1] = g;
+      data[idx + 2] = b;
+      data[idx + 3] = 1.0;
+    }
+  }
+  const tex = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.FloatType);
+  tex.mapping = THREE.EquirectangularReflectionMapping;
+  tex.colorSpace = THREE.LinearSRGBColorSpace;
+  tex.needsUpdate = true;
+  return tex;
+}
+
 const pmremGenerator = new THREE.PMREMGenerator(renderer);
 pmremGenerator.compileEquirectangularShader();
-const skyEnvRT = pmremGenerator.fromEquirectangular(skyDayTex);
+const hdriTex = createProceduralHDRI();
+const skyEnvRT = pmremGenerator.fromEquirectangular(hdriTex);
 scene.environment = skyEnvRT.texture;
-scene.environmentIntensity = 0.42;
+scene.environmentIntensity = 0.36;
+hdriTex.dispose();
 pmremGenerator.dispose();
 
 // ============================================================
-// 2. LIGHTING (CRISP ARCHITECTURAL DAYLIGHT + HIGH-PRECISION SHADOWS)
+// 2. LIGHTING (DRAMATIC 3/4 RAKING SUNLIGHT + COOL SKY SHADOWS + HDRI IBL)
 // ============================================================
-const hemiLight = new THREE.HemisphereLight(0xf6fbff, 0xa8c2ab, 1.05);
+const hemiLight = new THREE.HemisphereLight(0xc8e4ff, 0x5c6e64, 0.38);
 scene.add(hemiLight);
 
-const sunLight = new THREE.DirectionalLight(0xfffaf0, 1.58);
-sunLight.position.set(-38, 66, 48);
+const sunLight = new THREE.DirectionalLight(0xfff4de, 2.65);
+sunLight.position.set(56, 48, 38);
 sunLight.castShadow = true;
 sunLight.shadow.mapSize.set(2048, 2048);
-sunLight.shadow.camera.near = 12;
-sunLight.shadow.camera.far = 195;
-sunLight.shadow.camera.left = -56;
-sunLight.shadow.camera.right = 68;
-sunLight.shadow.camera.top = 52;
-sunLight.shadow.camera.bottom = -50;
-sunLight.shadow.bias = -0.0003;
-sunLight.shadow.normalBias = 0.022;
+sunLight.shadow.radius = 2.2;
+sunLight.shadow.camera.near = 14;
+sunLight.shadow.camera.far = 185;
+sunLight.shadow.camera.left = -52;
+sunLight.shadow.camera.right = 62;
+sunLight.shadow.camera.top = 48;
+sunLight.shadow.camera.bottom = -44;
+sunLight.shadow.bias = -0.00025;
+sunLight.shadow.normalBias = 0.025;
 scene.add(sunLight);
 
-const fillLight = new THREE.DirectionalLight(0xd7ebff, 0.55);
-fillLight.position.set(42, 28, -28);
+const fillLight = new THREE.DirectionalLight(0xc2ddff, 0.14);
+fillLight.position.set(-48, 26, -30);
 scene.add(fillLight);
 
-// Soft, even nighttime ambient fill lights + warm covered playground, courtyard & streetlamp glow
+// Soft, even nighttime lights + subtle additive glow halos (Night mode ONLY!)
 const nightLightsGroup = new THREE.Group();
 const nightCourtLight1 = new THREE.PointLight(0xffe6bf, 22, 65, 1.15);
 nightCourtLight1.position.set(-4, 18, 14);
@@ -799,6 +868,40 @@ nightStreetLight1.position.set(-22, 6.2, 31.8);
 const nightStreetLight2 = new THREE.PointLight(0xffe3a8, 16, 32, 1.25);
 nightStreetLight2.position.set(16, 6.2, 31.8);
 nightLightsGroup.add(nightCourtLight1, nightCourtLight2, nightCoveredLight, nightCourtyardLight, nightStreetLight1, nightStreetLight2);
+
+// Lightweight radial glow sprite texture for restrained nighttime streetlamp halos (zero post-processing GPU cost!)
+function createNightGlowSprite(x, y, z, scale = 4.2, color = 0xffe29a, opacity = 0.42) {
+  if (!createNightGlowSprite.tex) {
+    const c = document.createElement('canvas');
+    c.width = 64; c.height = 64;
+    const g = c.getContext('2d');
+    const rg = g.createRadialGradient(32, 32, 2, 32, 32, 32);
+    rg.addColorStop(0.0, 'rgba(255,248,215,0.95)');
+    rg.addColorStop(0.35, 'rgba(255,220,145,0.42)');
+    rg.addColorStop(1.0, 'rgba(255,200,110,0)');
+    g.fillStyle = rg;
+    g.fillRect(0, 0, 64, 64);
+    createNightGlowSprite.tex = new THREE.CanvasTexture(c);
+    createNightGlowSprite.tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  const smat = new THREE.SpriteMaterial({
+    map: createNightGlowSprite.tex,
+    color,
+    transparent: true,
+    opacity,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false
+  });
+  const sp = new THREE.Sprite(smat);
+  sp.position.set(x, y, z);
+  sp.scale.set(scale, scale, 1);
+  return sp;
+}
+[-30.5, -18.5, 0.0, 20.0, 39.5].forEach((lx) => {
+  nightLightsGroup.add(createNightGlowSprite(lx, 6.08, 33.85, 4.4, 0xffe4a0, 0.45));
+});
+nightLightsGroup.add(createNightGlowSprite(-4.0, 3.2, 3.2, 9.0, 0xffdf99, 0.24));
+nightLightsGroup.add(createNightGlowSprite(16.0, 3.4, -2.5, 7.5, 0xffdf99, 0.22));
 nightLightsGroup.visible = false;
 scene.add(nightLightsGroup);
 
@@ -806,62 +909,93 @@ scene.add(nightLightsGroup);
 // 3. PROCEDURAL ARCHITECTURAL TEXTURES
 // ============================================================
 
-// Detailed classroom ribbon window texture (6 glass panes, sky reflection, subtle interior curtains, upper transom)
-function createClassroomWindowTexture(panes = 6) {
+// Detailed classroom ribbon window texture with 3 natural lived-in variations (breaks up CG repetition!)
+function createClassroomWindowTexture(panes = 5, variant = 0) {
   const canvas = document.createElement('canvas');
   canvas.width = 512;
   canvas.height = 256;
   const ctx = canvas.getContext('2d');
 
-  // Outer aluminum frame
+  // Outer aluminum frame with subtle top shadow under slab
   ctx.fillStyle = '#c8d0d2';
   ctx.fillRect(0, 0, 512, 256);
 
   // Upper transom vent band (top 22%)
   const transH = 52;
-  ctx.fillStyle = '#33454f';
+  ctx.fillStyle = '#2d3f49';
   ctx.fillRect(6, 6, 500, transH - 8);
-  // Subtle louver lines in transom
-  ctx.strokeStyle = 'rgba(205,218,224,0.35)';
+  ctx.strokeStyle = 'rgba(205,218,224,0.36)';
   ctx.lineWidth = 2;
   for (let y = 14; y < transH - 4; y += 8) {
     ctx.beginPath(); ctx.moveTo(6, y); ctx.lineTo(506, y); ctx.stroke();
   }
 
-  // Main glass area with sky-to-interior gradient
+  // Main glass area with sky-to-interior depth gradient
   const winY = transH + 6;
   const winH = 256 - winY - 8;
   const glassGrad = ctx.createLinearGradient(0, winY, 0, winY + winH);
-  glassGrad.addColorStop(0, '#2a3d4a');
-  glassGrad.addColorStop(0.38, '#3f5a6b');
-  glassGrad.addColorStop(0.72, '#5a788a');
-  glassGrad.addColorStop(1, '#314450');
+  glassGrad.addColorStop(0, '#233542');
+  glassGrad.addColorStop(0.36, '#365062');
+  glassGrad.addColorStop(0.74, '#4c6a7d');
+  glassGrad.addColorStop(1, '#2a3c48');
   ctx.fillStyle = glassGrad;
   ctx.fillRect(6, winY, 500, winH);
 
-  // Subtle vertical curtain pleats inside glass
-  for (let x = 14; x < 500; x += 18) {
-    ctx.fillStyle = x % 36 === 0 ? 'rgba(220,235,242,0.13)' : 'rgba(20,30,38,0.12)';
-    ctx.fillRect(x, winY + 4, 8, winH - 8);
+  // Faint classroom ceiling light tubes & interior whiteboard silhouette for realistic depth
+  ctx.fillStyle = 'rgba(235, 246, 252, 0.16)';
+  ctx.fillRect(95, winY + 14, 120, 5);
+  ctx.fillRect(295, winY + 14, 120, 5);
+  ctx.fillStyle = 'rgba(215, 228, 232, 0.11)';
+  ctx.fillRect(160, winY + 58, 190, 74);
+
+  const paneW = 500 / panes;
+  if (variant === 0) {
+    // Variant 0: Drawn light-blue/grey school curtains on outer panes, open center panes
+    [0, panes - 1].forEach((pIdx) => {
+      const px = 6 + pIdx * paneW + 3;
+      for (let x = px; x < px + paneW - 6; x += 12) {
+        ctx.fillStyle = ((x - px) / 12) % 2 === 0 ? 'rgba(206, 224, 234, 0.34)' : 'rgba(145, 170, 184, 0.24)';
+        ctx.fillRect(x, winY + 3, 7, winH - 6);
+      }
+    });
+  } else if (variant === 1) {
+    // Variant 1: Partially lowered venetian blinds on top 44% + soft side curtain
+    ctx.fillStyle = 'rgba(218, 228, 232, 0.28)';
+    ctx.fillRect(8, winY + 2, 496, winH * 0.42);
+    ctx.strokeStyle = 'rgba(70, 90, 102, 0.28)';
+    ctx.lineWidth = 1.5;
+    for (let by = winY + 7; by < winY + winH * 0.42; by += 6) {
+      ctx.beginPath(); ctx.moveTo(8, by); ctx.lineTo(504, by); ctx.stroke();
+    }
+  } else {
+    // Variant 2: Warm cream/sage curtains across left 3 panes, open right panes
+    for (let x = 10; x < 6 + paneW * 3 - 4; x += 14) {
+      ctx.fillStyle = Math.floor(x / 14) % 2 === 0 ? 'rgba(224, 232, 222, 0.32)' : 'rgba(162, 182, 174, 0.22)';
+      ctx.fillRect(x, winY + 3, 8, winH - 6);
+    }
   }
 
-  // Subtle diagonal sky reflection sheen
+  // Diagonal crisp sky reflection sheen + subtle top overhang AO shadow
   const sheen = ctx.createLinearGradient(0, winY, 512, winY + winH);
-  sheen.addColorStop(0, 'rgba(255,255,255,0.16)');
-  sheen.addColorStop(0.45, 'rgba(255,255,255,0.03)');
-  sheen.addColorStop(0.65, 'rgba(200,230,255,0.14)');
+  sheen.addColorStop(0, 'rgba(255,255,255,0.20)');
+  sheen.addColorStop(0.42, 'rgba(255,255,255,0.03)');
+  sheen.addColorStop(0.64, 'rgba(205,235,255,0.16)');
   sheen.addColorStop(1, 'rgba(255,255,255,0.0)');
   ctx.fillStyle = sheen;
   ctx.fillRect(6, winY, 500, winH);
 
-  // Crisp aluminum vertical mullions
+  const topAO = ctx.createLinearGradient(0, 0, 0, 26);
+  topAO.addColorStop(0, 'rgba(12, 20, 26, 0.34)');
+  topAO.addColorStop(1, 'rgba(12, 20, 26, 0.0)');
+  ctx.fillStyle = topAO;
+  ctx.fillRect(0, 0, 512, 26);
+
+  // Crisp aluminum vertical mullions & inner casement frame lines
   ctx.fillStyle = '#cfd7da';
-  const paneW = 500 / panes;
   for (let i = 1; i < panes; i++) {
     const mx = 6 + i * paneW;
     ctx.fillRect(mx - 3, 6, 6, 244);
   }
-  // Horizontal transom bar
   ctx.fillRect(0, transH - 2, 512, 8);
 
   const tex = new THREE.CanvasTexture(canvas);
@@ -898,60 +1032,72 @@ function createHallWindowTexture() {
   return tex;
 }
 
-const classroomWinTex5 = createClassroomWindowTexture(5);
-const classroomWinTex4 = createClassroomWindowTexture(4);
+const classroomWinTex5 = createClassroomWindowTexture(5, 0);
+const classroomWinTex5B = createClassroomWindowTexture(5, 1);
+const classroomWinTex5C = createClassroomWindowTexture(5, 2);
+const classroomWinTex4 = createClassroomWindowTexture(4, 0);
+const classroomWinTex4B = createClassroomWindowTexture(4, 1);
 const hallWinTex = createHallWindowTexture();
 
-// Fast lightweight 256x256 procedural PBR micro-textures (zero startup lag, huge surface realism!)
+// Fast lightweight procedural PBR micro-textures using true PRNG (ZERO repeating dots or lattice artifacts!)
 function createTiledMicroTextures() {
-  // 1) Stucco / painted concrete micro-bump
+  // Deterministic Mulberry32 PRNG for genuinely organic non-repeating grain
+  function makeRng(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // 1) Stucco / painted concrete ultra-fine smooth micro-grain (subtle architectural paint, zero grainy spots!)
   const stCan = document.createElement('canvas');
   stCan.width = 128; stCan.height = 128;
   const stCtx = stCan.getContext('2d');
-  stCtx.fillStyle = '#808080';
-  stCtx.fillRect(0, 0, 128, 128);
-  for (let i = 0; i < 1600; i++) {
-    const x = (i * 73 + 19) % 128;
-    const y = (i * 131 + 7) % 128;
-    stCtx.fillStyle = (i & 1) ? '#969696' : '#6a6a6a';
-    stCtx.fillRect(x, y, 2, 2);
+  const stImg = stCtx.createImageData(128, 128);
+  const stRng = makeRng(101);
+  for (let i = 0; i < 128 * 128; i++) {
+    const v = 125 + Math.floor(stRng() * 6);
+    const p = i * 4;
+    stImg.data[p] = stImg.data[p + 1] = stImg.data[p + 2] = v;
+    stImg.data[p + 3] = 255;
   }
+  stCtx.putImageData(stImg, 0, 0);
   const stuccoBump = new THREE.CanvasTexture(stCan);
   stuccoBump.wrapS = stuccoBump.wrapT = THREE.RepeatWrapping;
   stuccoBump.repeat.set(8, 8);
 
-  // 2) Green acrylic sports ground with subtle expansion-joint grid
+  // 2) Clean smooth matte acrylic green playground surface (ZERO spots/dots, crisp expansion joints only!)
   const pgCan = document.createElement('canvas');
   pgCan.width = 256; pgCan.height = 256;
   const pgCtx = pgCan.getContext('2d');
-  pgCtx.fillStyle = '#27a86c';
+  pgCtx.fillStyle = '#27a66a';
   pgCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 1400; i++) {
-    const x = (i * 97 + 11) % 256;
-    const y = (i * 151 + 23) % 256;
-    pgCtx.fillStyle = (i & 1) ? 'rgba(255,255,255,0.045)' : 'rgba(0,40,20,0.055)';
-    pgCtx.fillRect(x, y, 2, 2);
-  }
-  pgCtx.strokeStyle = 'rgba(18, 82, 52, 0.28)';
-  pgCtx.lineWidth = 2;
-  pgCtx.strokeRect(1, 1, 254, 254);
+  pgCtx.strokeStyle = 'rgba(15, 76, 48, 0.20)';
+  pgCtx.lineWidth = 1.5;
+  pgCtx.strokeRect(0.75, 0.75, 254.5, 254.5);
   const pgTex = new THREE.CanvasTexture(pgCan);
   pgTex.colorSpace = THREE.SRGBColorSpace;
   pgTex.wrapS = pgTex.wrapT = THREE.RepeatWrapping;
-  pgTex.repeat.set(14, 9);
+  pgTex.repeat.set(12, 8);
 
-  // 3) Mineral aggregate asphalt tarmac
+  // 3) Organic mineral aggregate asphalt tarmac (true PRNG, zero stripes/dots!)
   const asCan = document.createElement('canvas');
   asCan.width = 256; asCan.height = 256;
   const asCtx = asCan.getContext('2d');
-  asCtx.fillStyle = '#585e64';
-  asCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 2400; i++) {
-    const x = (i * 83 + 17) % 256;
-    const y = (i * 139 + 29) % 256;
-    asCtx.fillStyle = (i % 3 === 0) ? 'rgba(220,226,232,0.09)' : 'rgba(25,28,32,0.12)';
-    asCtx.fillRect(x, y, 2, 2);
+  const asImg = asCtx.createImageData(256, 256);
+  const asRng = makeRng(303);
+  for (let i = 0; i < 256 * 256; i++) {
+    const n = (asRng() - 0.5) * 18;
+    const p = i * 4;
+    asImg.data[p]     = Math.max(0, Math.min(255, 86 + n));
+    asImg.data[p + 1] = Math.max(0, Math.min(255, 92 + n));
+    asImg.data[p + 2] = Math.max(0, Math.min(255, 98 + n));
+    asImg.data[p + 3] = 255;
   }
+  asCtx.putImageData(asImg, 0, 0);
   const asphaltTex = new THREE.CanvasTexture(asCan);
   asphaltTex.colorSpace = THREE.SRGBColorSpace;
   asphaltTex.wrapS = asphaltTex.wrapT = THREE.RepeatWrapping;
@@ -978,18 +1124,22 @@ function createTiledMicroTextures() {
   brickTex.wrapS = brickTex.wrapT = THREE.RepeatWrapping;
   brickTex.repeat.set(42, 1.5);
 
-  // 5) Waterproof square concrete roof tile grid (for Assembly Hall & rooftops)
+  // 5) Waterproof square concrete roof tile grid (true PRNG concrete grain!)
   const rtCan = document.createElement('canvas');
   rtCan.width = 256; rtCan.height = 256;
   const rtCtx = rtCan.getContext('2d');
-  rtCtx.fillStyle = '#cfd3d6';
-  rtCtx.fillRect(0, 0, 256, 256);
-  for (let i = 0; i < 900; i++) {
-    const x = (i * 67 + 5) % 256, y = (i * 113 + 19) % 256;
-    rtCtx.fillStyle = (i & 1) ? 'rgba(255,255,255,0.12)' : 'rgba(80,85,90,0.10)';
-    rtCtx.fillRect(x, y, 2, 2);
+  const rtImg = rtCtx.createImageData(256, 256);
+  const rtRng = makeRng(404);
+  for (let i = 0; i < 256 * 256; i++) {
+    const n = (rtRng() - 0.5) * 14;
+    const p = i * 4;
+    rtImg.data[p]     = 205 + n;
+    rtImg.data[p + 1] = 209 + n;
+    rtImg.data[p + 2] = 212 + n;
+    rtImg.data[p + 3] = 255;
   }
-  rtCtx.strokeStyle = 'rgba(110, 116, 122, 0.42)';
+  rtCtx.putImageData(rtImg, 0, 0);
+  rtCtx.strokeStyle = 'rgba(108, 114, 120, 0.40)';
   rtCtx.lineWidth = 2;
   for (let g = 0; g <= 256; g += 64) {
     rtCtx.beginPath(); rtCtx.moveTo(g, 0); rtCtx.lineTo(g, 256); rtCtx.stroke();
@@ -1000,52 +1150,132 @@ function createTiledMicroTextures() {
   roofTileTex.wrapS = roofTileTex.wrapT = THREE.RepeatWrapping;
   roofTileTex.repeat.set(8, 12);
 
-  return { stuccoBump, pgTex, asphaltTex, brickTex, roofTileTex };
+  // 5B) Clean Architectural Spandrel Textures (smooth freshly painted wall + soft baked sill AO gradient ONLY — ZERO blotches/spots!)
+  function createSpandrelTex(baseHex) {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.fillStyle = baseHex;
+    g.fillRect(0, 0, 128, 128);
+    // Clean, natural crevice shadow directly beneath the window sill overhang
+    const topAO = g.createLinearGradient(0, 0, 0, 22);
+    topAO.addColorStop(0.0, 'rgba(18, 38, 28, 0.16)');
+    topAO.addColorStop(1.0, 'rgba(18, 38, 28, 0.0)');
+    g.fillStyle = topAO;
+    g.fillRect(0, 0, 128, 22);
+    // Ultra-subtle bottom edge transition
+    const botAO = g.createLinearGradient(0, 114, 0, 128);
+    botAO.addColorStop(0.0, 'rgba(18, 38, 28, 0.0)');
+    botAO.addColorStop(1.0, 'rgba(18, 38, 28, 0.08)');
+    g.fillStyle = botAO;
+    g.fillRect(0, 114, 128, 14);
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    return tex;
+  }
+  const spandrelDarkTex = createSpandrelTex('#a0d199');
+  const spandrelLightTex = createSpandrelTex('#d6e6ba');
+
+  // 6) True Linear Normal Map & Linear Roughness Map (NoColorSpace!) for walls, brick & roof tiles
+  function buildLinearNormalFromCanvas(srcCanvas, strength, repX, repY) {
+    const sz = srcCanvas.width;
+    const src = srcCanvas.getContext('2d').getImageData(0, 0, sz, sz).data;
+    const out = new Uint8Array(sz * sz * 4);
+    const lum = (x, y) => {
+      const ix = ((x + sz) % sz), iy = ((y + sz) % sz);
+      const p = (iy * sz + ix) * 4;
+      return (src[p] + src[p + 1] + src[p + 2]) / 765.0;
+    };
+    for (let y = 0; y < sz; y++) {
+      for (let x = 0; x < sz; x++) {
+        const dx = (lum(x + 1, y) - lum(x - 1, y)) * strength;
+        const dy = (lum(x, y + 1) - lum(x, y - 1)) * strength;
+        const inv = 1.0 / Math.hypot(dx, dy, 1.0);
+        const i = (y * sz + x) * 4;
+        out[i]     = Math.round(((-dx * inv) * 0.5 + 0.5) * 255);
+        out[i + 1] = Math.round(((-dy * inv) * 0.5 + 0.5) * 255);
+        out[i + 2] = Math.round(((inv) * 0.5 + 0.5) * 255);
+        out[i + 3] = 255;
+      }
+    }
+    const nTex = new THREE.DataTexture(out, sz, sz, THREE.RGBAFormat);
+    nTex.colorSpace = THREE.NoColorSpace; // Linear for normal maps!
+    nTex.wrapS = nTex.wrapT = THREE.RepeatWrapping;
+    nTex.repeat.set(repX, repY);
+    nTex.needsUpdate = true;
+    return nTex;
+  }
+
+  // Linear Roughness map for stucco/concrete subtle variation (true PRNG, NoColorSpace!)
+  const rData = new Uint8Array(128 * 128 * 4);
+  const rRng = makeRng(707);
+  for (let i = 0; i < 128 * 128; i++) {
+    const v = 204 + Math.floor(rRng() * 34); // ~0.80 - 0.93 roughness range
+    const p = i * 4;
+    rData[p] = rData[p + 1] = rData[p + 2] = v;
+    rData[p + 3] = 255;
+  }
+  const stuccoRough = new THREE.DataTexture(rData, 128, 128, THREE.RGBAFormat);
+  stuccoRough.colorSpace = THREE.NoColorSpace; // Linear for roughness maps!
+  stuccoRough.wrapS = stuccoRough.wrapT = THREE.RepeatWrapping;
+  stuccoRough.repeat.set(8, 8);
+  stuccoRough.needsUpdate = true;
+
+  const stuccoNormal = buildLinearNormalFromCanvas(stCan, 0.35, 8, 8);
+  const brickNormal = buildLinearNormalFromCanvas(brCan, 1.4, 42, 1.5);
+  const asphaltNormal = buildLinearNormalFromCanvas(asCan, 0.9, 4, 14);
+  const roofTileNormal = buildLinearNormalFromCanvas(rtCan, 1.2, 8, 12);
+
+  return { stuccoBump, stuccoNormal, stuccoRough, pgTex, asphaltTex, asphaltNormal, brickTex, brickNormal, roofTileTex, roofTileNormal, spandrelDarkTex, spandrelLightTex };
 }
 const MICRO_TEX = createTiledMicroTextures();
 
 // ============================================================
-// 4. SHARED MATERIALS (CRISP PBR ARCHITECTURAL PALETTE)
+// 4. SHARED PBR MATERIALS (sRGB Color Maps + Linear Normal/Roughness + MeshPhysicalMaterial Glass!)
 // ============================================================
-const streetLampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.3, emissive: 0x000000, emissiveIntensity: 0 });
+const streetLampBulbMat = new THREE.MeshStandardMaterial({ color: 0xfef9c3, roughness: 0.25, metalness: 0.0, emissive: 0x000000, emissiveIntensity: 0 });
 const MAT = {
-  whiteWall: new THREE.MeshStandardMaterial({ color: 0xf6f7f2, roughness: 0.74, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.012 }),
-  creamWall: new THREE.MeshStandardMaterial({ color: 0xf1f0e5, roughness: 0.78, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.014 }),
-  mintGreen: new THREE.MeshStandardMaterial({ color: 0x9acaa3, roughness: 0.72, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.01 }),
-  mintLight: new THREE.MeshStandardMaterial({ color: 0xb2d8b8, roughness: 0.72, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.01 }),
-  appleGreenDark: new THREE.MeshStandardMaterial({ color: 0xa1d39a, roughness: 0.72, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.01 }),
-  appleGreenLight: new THREE.MeshStandardMaterial({ color: 0xd9e8bd, roughness: 0.74, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.01 }),
-  fasciaGrey: new THREE.MeshStandardMaterial({ color: 0x627579, roughness: 0.58, metalness: 0.08, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.01 }),
-  roofGrey: new THREE.MeshStandardMaterial({ color: 0xc2c7ca, roughness: 0.85, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.015 }),
-  hallRoofTile: new THREE.MeshStandardMaterial({ map: MICRO_TEX.roofTileTex, roughness: 0.84 }),
-  hallRoofDark: new THREE.MeshStandardMaterial({ color: 0x3f4549, roughness: 0.9 }),
-  railingGreen: new THREE.MeshStandardMaterial({ color: 0x438e70, roughness: 0.44, metalness: 0.38 }),
-  glassClassroom5: new THREE.MeshStandardMaterial({ map: classroomWinTex5, roughness: 0.16, metalness: 0.36, envMapIntensity: 1.15 }),
-  glassClassroom4: new THREE.MeshStandardMaterial({ map: classroomWinTex4, roughness: 0.16, metalness: 0.36, envMapIntensity: 1.15 }),
-  glassHall: new THREE.MeshStandardMaterial({ map: hallWinTex, roughness: 0.18, metalness: 0.32, envMapIntensity: 1.1 }),
-  glassDark: new THREE.MeshStandardMaterial({ color: 0x2d3f4a, roughness: 0.18, metalness: 0.38, envMapIntensity: 1.1 }),
-  corridorBack: new THREE.MeshStandardMaterial({ color: 0x3b4d49, roughness: 0.88 }),
-  corridorFloor: new THREE.MeshStandardMaterial({ color: 0xd5dad6, roughness: 0.85 }),
-  doorGreen: new THREE.MeshStandardMaterial({ color: 0x2c6e4e, roughness: 0.62 }),
-  playgroundGreen: new THREE.MeshStandardMaterial({ map: MICRO_TEX.pgTex, roughness: 0.82 }),
-  asphalt: new THREE.MeshStandardMaterial({ map: MICRO_TEX.asphaltTex, roughness: 0.90, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.018 }),
-  roadAsphalt: new THREE.MeshStandardMaterial({ color: 0x454a50, roughness: 0.92, bumpMap: MICRO_TEX.stuccoBump, bumpScale: 0.02 }),
-  sidewalkBrick: new THREE.MeshStandardMaterial({ map: MICRO_TEX.brickTex, roughness: 0.86 }),
-  grassTurf: new THREE.MeshStandardMaterial({ color: 0x60ab38, roughness: 0.94 }),
-  grassDark: new THREE.MeshStandardMaterial({ color: 0x4b8f2b, roughness: 0.94 }),
-  fencePost: new THREE.MeshStandardMaterial({ color: 0xd9c47e, roughness: 0.74 }),
+  whiteWall: new THREE.MeshStandardMaterial({ color: 0xf6f7f2, roughness: 0.86, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.05, 0.05) }),
+  creamWall: new THREE.MeshStandardMaterial({ color: 0xf0efe3, roughness: 0.88, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.05, 0.05) }),
+  mintGreen: new THREE.MeshStandardMaterial({ color: 0x9acaa3, roughness: 0.84, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.04, 0.04) }),
+  mintLight: new THREE.MeshStandardMaterial({ color: 0xb2d8b8, roughness: 0.84, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.04, 0.04) }),
+  appleGreenDark: new THREE.MeshStandardMaterial({ map: MICRO_TEX.spandrelDarkTex, roughness: 0.84, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.04, 0.04) }),
+  appleGreenLight: new THREE.MeshStandardMaterial({ map: MICRO_TEX.spandrelLightTex, roughness: 0.86, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.04, 0.04) }),
+  fasciaGrey: new THREE.MeshStandardMaterial({ color: 0x627579, roughness: 0.62, metalness: 0.12, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.14, 0.14) }),
+  roofGrey: new THREE.MeshStandardMaterial({ color: 0xc2c7ca, roughness: 0.90, metalness: 0.0, normalMap: MICRO_TEX.stuccoNormal, normalScale: new THREE.Vector2(0.22, 0.22) }),
+  hallRoofTile: new THREE.MeshStandardMaterial({ map: MICRO_TEX.roofTileTex, normalMap: MICRO_TEX.roofTileNormal, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.86, metalness: 0.0 }),
+  hallRoofDark: new THREE.MeshStandardMaterial({ color: 0x3f4549, roughness: 0.92, metalness: 0.0 }),
+  railingGreen: new THREE.MeshStandardMaterial({ color: 0x438e70, roughness: 0.36, metalness: 0.68 }),
+  glassClassroom5: new THREE.MeshPhysicalMaterial({ map: classroomWinTex5, roughness: 0.12, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.08, reflectivity: 0.92, envMapIntensity: 1.25 }),
+  glassClassroom5B: new THREE.MeshPhysicalMaterial({ map: classroomWinTex5B, roughness: 0.12, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.08, reflectivity: 0.92, envMapIntensity: 1.25 }),
+  glassClassroom5C: new THREE.MeshPhysicalMaterial({ map: classroomWinTex5C, roughness: 0.12, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.08, reflectivity: 0.92, envMapIntensity: 1.25 }),
+  glassClassroom4: new THREE.MeshPhysicalMaterial({ map: classroomWinTex4, roughness: 0.12, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.08, reflectivity: 0.92, envMapIntensity: 1.25 }),
+  glassClassroom4B: new THREE.MeshPhysicalMaterial({ map: classroomWinTex4B, roughness: 0.12, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.08, reflectivity: 0.92, envMapIntensity: 1.25 }),
+  glassHall: new THREE.MeshPhysicalMaterial({ map: hallWinTex, roughness: 0.14, metalness: 0.08, clearcoat: 1.0, clearcoatRoughness: 0.10, reflectivity: 0.90, envMapIntensity: 1.20 }),
+  glassDark: new THREE.MeshPhysicalMaterial({ color: 0x2d3f4a, roughness: 0.12, metalness: 0.10, clearcoat: 1.0, clearcoatRoughness: 0.08, reflectivity: 0.90, envMapIntensity: 1.20 }),
+  corridorBack: new THREE.MeshStandardMaterial({ color: 0x3b4d49, roughness: 0.90, metalness: 0.0 }),
+  corridorFloor: new THREE.MeshStandardMaterial({ color: 0xd5dad6, roughness: 0.85, metalness: 0.0 }),
+  doorGreen: new THREE.MeshStandardMaterial({ color: 0x2c6e4e, roughness: 0.56, metalness: 0.05 }),
+  playgroundGreen: new THREE.MeshStandardMaterial({ map: MICRO_TEX.pgTex, roughness: 0.84, metalness: 0.0 }),
+  asphalt: new THREE.MeshStandardMaterial({ map: MICRO_TEX.asphaltTex, normalMap: MICRO_TEX.asphaltNormal, normalScale: new THREE.Vector2(0.32, 0.32), roughness: 0.92, metalness: 0.0 }),
+  roadAsphalt: new THREE.MeshStandardMaterial({ color: 0x454a50, normalMap: MICRO_TEX.asphaltNormal, normalScale: new THREE.Vector2(0.35, 0.35), roughness: 0.94, metalness: 0.0 }),
+  sidewalkBrick: new THREE.MeshStandardMaterial({ map: MICRO_TEX.brickTex, normalMap: MICRO_TEX.brickNormal, normalScale: new THREE.Vector2(0.45, 0.45), roughness: 0.88, metalness: 0.0 }),
+  grassTurf: new THREE.MeshStandardMaterial({ color: 0x60ab38, roughness: 0.96, metalness: 0.0 }),
+  grassDark: new THREE.MeshStandardMaterial({ color: 0x4b8f2b, roughness: 0.96, metalness: 0.0 }),
+  fencePost: new THREE.MeshStandardMaterial({ color: 0xd9c47e, roughness: 0.78, metalness: 0.0 }),
   fenceMesh: new THREE.MeshStandardMaterial({
     color: 0x8db89d,
-    roughness: 0.7,
+    roughness: 0.65,
+    metalness: 0.25,
     transparent: true,
     opacity: 0.52,
     side: THREE.DoubleSide
   }),
-  woodBench: new THREE.MeshStandardMaterial({ color: 0x9e5b2e, roughness: 0.8 }),
-  metalDark: new THREE.MeshStandardMaterial({ color: 0x31383c, roughness: 0.5, metalness: 0.4 }),
-  steelLight: new THREE.MeshStandardMaterial({ color: 0xd6dde0, roughness: 0.4, metalness: 0.45 }),
-  hoopBlue: new THREE.MeshStandardMaterial({ color: 0x2268b8, roughness: 0.42, metalness: 0.28 }),
-  acGrey: new THREE.MeshStandardMaterial({ color: 0xe2e5e2, roughness: 0.58, metalness: 0.14 }),
+  woodBench: new THREE.MeshStandardMaterial({ color: 0x9e5b2e, roughness: 0.82, metalness: 0.0 }),
+  metalDark: new THREE.MeshStandardMaterial({ color: 0x31383c, roughness: 0.36, metalness: 0.72 }),
+  steelLight: new THREE.MeshStandardMaterial({ color: 0xd6dde0, roughness: 0.30, metalness: 0.78 }),
+  hoopBlue: new THREE.MeshStandardMaterial({ color: 0x2268b8, roughness: 0.44, metalness: 0.15 }),
+  acGrey: new THREE.MeshStandardMaterial({ color: 0xe2e5e2, roughness: 0.52, metalness: 0.22 }),
   acGrill: new THREE.MeshStandardMaterial({ color: 0x2e3438, roughness: 0.7 }),
   pipeGrey: new THREE.MeshStandardMaterial({ color: 0xc2c6c4, roughness: 0.65 }),
   bracketYellow: new THREE.MeshStandardMaterial({ color: 0xdab234, roughness: 0.58 }),
@@ -1871,6 +2101,9 @@ function createFlagTexture(type, crestImg, hkFlagImg) {
 // ============================================================
 const campusGroup = new THREE.Group();
 scene.add(campusGroup);
+let gateLeftPivot = null;
+let gateRightPivot = null;
+let gateOpenProgress = 0;
 
 function buildRailing(x1, z1, x2, z2, y, height = 1.25) {
   const group = new THREE.Group();
@@ -2089,18 +2322,25 @@ async function buildCampus() {
   muralPlane.position.set(spLeft + bayW / 2, gFloorH / 2, spFrontZ + 0.04);
   spGroup.add(muralPlane);
 
-  // Ground floor: Deep Open Covered Playground (Bays 1–6, X = -14.25 to +8.25)
+  // Ground floor: Deep Open Covered Playground (Bays 1–6, X = -14.25 to +8.25 — natural stone tiles, zero dot streaks!)
   const tileCanvas = document.createElement('canvas');
   tileCanvas.width = 512;
   tileCanvas.height = 512;
   const tctx = tileCanvas.getContext('2d');
-  tctx.fillStyle = '#b4b2ad';
-  tctx.fillRect(0, 0, 512, 512);
-  for (let i = 0; i < 1800; i++) {
-    const sx = (i * 97 + 13) % 512;
-    const sy = (i * 149 + 31) % 512;
-    tctx.fillStyle = i % 2 === 0 ? 'rgba(255,255,255,0.16)' : 'rgba(65,65,65,0.14)';
-    tctx.fillRect(sx, sy, 3, 3);
+  const tileTones = ['#b3b1ac', '#aba9a4', '#b8b6b1', '#afada8'];
+  let tSeed = 9091;
+  const tRng = () => { tSeed = (tSeed * 1664525 + 1013904223) >>> 0; return tSeed / 4294967296; };
+  for (let ty = 0; ty < 512; ty += 64) {
+    for (let tx = 0; tx < 512; tx += 64) {
+      tctx.fillStyle = tileTones[Math.floor(tRng() * tileTones.length)];
+      tctx.fillRect(tx, ty, 64, 64);
+    }
+  }
+  for (let i = 0; i < 3600; i++) {
+    const sx = Math.floor(tRng() * 512);
+    const sy = Math.floor(tRng() * 512);
+    tctx.fillStyle = tRng() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(55,55,55,0.08)';
+    tctx.fillRect(sx, sy, 2, 2);
   }
   tctx.strokeStyle = 'rgba(90,88,84,0.38)';
   tctx.lineWidth = 2;
@@ -2147,7 +2387,95 @@ async function buildCampus() {
   spGroup.add(buildPicnicTable(spLeft + 2.5 * bayW, -1.6, 0));
   spGroup.add(buildPicnicTable(spLeft + 4.5 * bayW, -1.6, 0));
 
-  spGroup.add(makeBox(spW - bayW - 0.1, gFloorH, 1.2, MAT.corridorBack, spLeft + bayW + (spW - bayW) / 2, gFloorH / 2, -5.2));
+  // Realistic Covered Playground Back Wall (cream upper wall, apple-green dado wainscoting, glass trophy cabinets, entrance doors & noticeboards!)
+  function createCoveredBackWallTexture() {
+    const c = document.createElement('canvas');
+    c.width = 2048; c.height = 360;
+    const g = c.getContext('2d');
+    // Upper warm cream plaster + lower apple-green dado wainscoting
+    g.fillStyle = '#e5e4da';
+    g.fillRect(0, 0, 2048, 220);
+    g.fillStyle = '#85b88e';
+    g.fillRect(0, 220, 2048, 140);
+    g.fillStyle = '#5e8c68';
+    g.fillRect(0, 216, 2048, 6);
+    g.fillStyle = '#9aa09a';
+    g.fillRect(0, 344, 2048, 16);
+
+    // 2 Glass-Fronted Wooden Trophy Display Cabinets (獎盃陳列櫃, matching real photo!)
+    [130, 810].forEach((cx) => {
+      g.fillStyle = '#6d4527';
+      g.fillRect(cx, 62, 430, 282);
+      g.fillStyle = '#2d3b42';
+      g.fillRect(cx + 14, 78, 402, 198);
+      // Glass shelves & golden/silver trophies inside
+      [132, 186, 240].forEach((sy, sIdx) => {
+        g.fillStyle = 'rgba(205,230,240,0.45)';
+        g.fillRect(cx + 18, sy, 394, 4);
+        for (let t = 0; t < 7; t++) {
+          const tx = cx + 44 + t * 54;
+          g.fillStyle = (t + sIdx) % 2 === 0 ? '#eab308' : '#cbd5e1';
+          g.fillRect(tx, sy - 26, 14, 22);
+          g.fillStyle = '#78350f';
+          g.fillRect(tx - 3, sy - 5, 20, 5);
+        }
+      });
+      // Cabinet vertical wood mullions & glass sheen
+      for (let m = 1; m < 4; m++) {
+        g.fillStyle = '#6d4527';
+        g.fillRect(cx + m * 106, 74, 8, 206);
+      }
+    });
+
+    // Double School Lobby Doors (wood/teal with glass panels)
+    [600, 1340].forEach((dx) => {
+      g.fillStyle = '#f1f2ec';
+      g.fillRect(dx - 8, 72, 166, 272);
+      g.fillStyle = '#2c6e52';
+      g.fillRect(dx, 80, 72, 264);
+      g.fillRect(dx + 78, 80, 72, 264);
+      g.fillStyle = '#243540';
+      g.fillRect(dx + 16, 102, 40, 96);
+      g.fillRect(dx + 94, 102, 40, 96);
+    });
+
+    // Student Activity Display Noticeboards on right bays
+    [[1560, '#fde68a'], [1795, '#bae6fd']].forEach(([bx, bcol]) => {
+      g.fillStyle = '#8b5a2b';
+      g.fillRect(bx, 88, 195, 122);
+      g.fillStyle = bcol;
+      g.fillRect(bx + 8, 96, 179, 106);
+      for (let p = 0; p < 6; p++) {
+        g.fillStyle = p % 2 === 0 ? '#ffffff' : '#fecdd3';
+        g.fillRect(bx + 20 + (p % 3) * 54, 108 + Math.floor(p / 3) * 46, 42, 34);
+      }
+    });
+
+    // Soft ceiling overhang AO gradient at top & floor shadow at bottom
+    const topShad = g.createLinearGradient(0, 0, 0, 78);
+    topShad.addColorStop(0, 'rgba(12, 20, 18, 0.58)');
+    topShad.addColorStop(1, 'rgba(12, 20, 18, 0.0)');
+    g.fillStyle = topShad;
+    g.fillRect(0, 0, 2048, 78);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 8;
+    return tex;
+  }
+
+  spGroup.add(makeBox(spW - bayW - 0.1, gFloorH, 1.2, MAT.whiteWall, spLeft + bayW + (spW - bayW) / 2, gFloorH / 2, -5.2));
+  const covBackPlane = new THREE.Mesh(
+    new THREE.PlaneGeometry(spW - bayW - 0.12, gFloorH - 0.16),
+    new THREE.MeshStandardMaterial({ map: createCoveredBackWallTexture(), roughness: 0.78 })
+  );
+  covBackPlane.position.set(spLeft + bayW + (spW - bayW) / 2, gFloorH / 2, -4.58);
+  spGroup.add(covBackPlane);
+
+  // Concrete step curb & drainage grate along front edge of Covered Playground (where stone tiles meet green court!)
+  spGroup.add(makeBox(spW - bayW, 0.07, 0.28, MAT.roofGrey, spLeft + bayW + (spW - bayW) / 2, 0.045, spFrontZ + 0.06, false, true));
+  spGroup.add(makeBox(spW - bayW, 0.055, 0.14, MAT.metalDark, spLeft + bayW + (spW - bayW) / 2, 0.042, spFrontZ + 0.24, false, true));
+
   spGroup.add(makeBox(spW - bayW, 0.25, spD - 0.4, MAT.whiteWall, spLeft + bayW + (spW - bayW) / 2, gFloorH - 0.12, 0, false, true));
   const lightStripMat = new THREE.MeshBasicMaterial({ color: 0xfffef2 });
   for (let i = 1; i < bayCount; i++) {
@@ -2156,11 +2484,16 @@ async function buildCampus() {
     spGroup.add(makeBox(1.6, 0.06, 0.24, lightStripMat, lx, gFloorH - 0.28, -1.4, false, false));
   }
 
-  // 7 crisp white square columns along front + inner row of covered playground
+  // 7 crisp white square columns along front + inner row + black PA speakers mounted on alternating front columns!
   for (let i = 1; i <= bayCount; i++) {
     const colX = spLeft + i * bayW - (i === bayCount ? 0.24 : 0);
     spGroup.add(makeBox(0.46, gFloorH, 0.48, MAT.whiteWall, colX, gFloorH / 2, spFrontZ - 0.24));
     spGroup.add(makeBox(0.46, gFloorH, 0.48, MAT.whiteWall, colX, gFloorH / 2, 0.2));
+    if (i >= 2 && i <= 6 && i % 2 === 0) {
+      const paSpeaker = makeBox(0.20, 0.34, 0.20, MAT.metalDark, colX, gFloorH - 0.72, spFrontZ - 0.52, false, false);
+      paSpeaker.rotation.x = 0.25;
+      spGroup.add(paSpeaker);
+    }
   }
 
   // Horizontal School Banner above Bays 3–6 (4 bays wide, matching drone photo!) + floodlight brackets
@@ -2199,8 +2532,9 @@ async function buildCampus() {
       spGroup.add(makeBox(innerW, 1.06, 0.28, spandrelMat, bx, fy + 0.40 + 0.53, spFrontZ - 0.18));
       spGroup.add(makeBox(innerW, 0.08, 0.34, MAT.whiteWall, bx, fy + 1.48, spFrontZ - 0.16, false, false));
 
-      const winPlane = new THREE.Mesh(new THREE.PlaneGeometry(innerW, 1.58), MAT.glassClassroom5);
-      winPlane.position.set(bx, fy + 1.52 + 0.79, spFrontZ - 0.34);
+      const winVariants5 = [MAT.glassClassroom5, MAT.glassClassroom5B, MAT.glassClassroom5C];
+      const winPlane = new THREE.Mesh(new THREE.PlaneGeometry(innerW, 1.58), winVariants5[(f * 3 + b) % 3]);
+      winPlane.position.set(bx, fy + 1.52 + 0.79, spFrontZ - 0.41);
       spGroup.add(winPlane);
 
       if (f >= 1 && (f + b) % 2 === 0) {
@@ -2405,12 +2739,13 @@ async function buildCampus() {
         backGroup.add(makeBox(0.34, 0.52, 0.12, MAT.glassDark, bx + 1.05, fy + 1.55, wallZ + 0.04, false, false));
 
         const winW = corrBayW - 1.65;
-        const cWin = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.32), MAT.glassClassroom4);
+        const cWin = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.32), (f + b) % 2 === 0 ? MAT.glassClassroom4 : MAT.glassClassroom4B);
         cWin.position.set(bx - 0.55, fy + 1.72, wallZ + 0.05);
         backGroup.add(cWin);
       } else {
         const winW = corrBayW - 0.56;
-        const cWin = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.32), MAT.glassClassroom5);
+        const winVariants5 = [MAT.glassClassroom5, MAT.glassClassroom5B, MAT.glassClassroom5C];
+        const cWin = new THREE.Mesh(new THREE.PlaneGeometry(winW, 1.32), winVariants5[(f * 2 + b) % 3]);
         cWin.position.set(bx, fy + 1.72, wallZ + 0.05);
         backGroup.add(cWin);
         // Subtle colorful student display noticeboards along lower corridor wall (matching photo!)
@@ -2595,23 +2930,28 @@ async function buildCampus() {
 
   backGroup.add(cyGroup);
 
-  // Left side wall of Back Wing (X = -18.0, Z = -16.0 to -6.0 — completely solid G/F–7/F with aligned windows, NO opening!)
+  // Left side wall of Back Wing (X = -18.0, Z = -16.0 to -6.0 — ZERO Z-fighting! Clean separation between green band & windows!)
   backGroup.add(makeBox(0.32, backRoofY, backD, MAT.whiteWall, backLeft + 0.06, backRoofY / 2, -11.0));
-  // Ground floor green wall panel + single aligned window at Z = -7.2 (matching real photo!)
-  backGroup.add(makeBox(0.24, gFloorH - 0.2, 9.6, MAT.appleGreenDark, backLeft - 0.08, gFloorH / 2, -11.0));
+  // Ground floor green wall panel (outer face at backLeft - 0.16) + framed window cleanly proud at backLeft - 0.21
+  backGroup.add(makeBox(0.20, gFloorH - 0.2, 9.6, MAT.appleGreenDark, backLeft - 0.06, gFloorH / 2, -11.0));
+  backGroup.add(makeBox(0.08, 0.08, 1.52, MAT.whiteWall, backLeft - 0.18, 1.54, -7.2, false, false));
   const gfSideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.55), MAT.glassClassroom4);
   gfSideWin.rotation.y = -Math.PI / 2;
-  gfSideWin.position.set(backLeft - 0.22, 2.35, -7.2);
+  gfSideWin.position.set(backLeft - 0.21, 2.36, -7.2);
   backGroup.add(gfSideWin);
   for (let f = 0; f < backUpperFloors; f++) {
     const fy = gFloorH + f * floorH;
     const sideMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
-    backGroup.add(makeBox(0.28, 1.75, 9.6, sideMat, backLeft - 0.10, fy + 1.25, -11.0));
-    backGroup.add(makeBox(0.36, 0.40, 9.8, MAT.whiteWall, backLeft - 0.08, fy + 0.20, -11.0));
-    [-7.2, -14.8].forEach((wz) => {
-      const bSideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.12), MAT.glassClassroom4);
+    // White slab band (fy..fy+0.38, outer face at backLeft - 0.26)
+    backGroup.add(makeBox(0.34, 0.38, 9.8, MAT.whiteWall, backLeft - 0.09, fy + 0.19, -11.0));
+    // Green spandrel band stops cleanly BELOW window sill (fy+0.38..fy+1.82, outer face at backLeft - 0.18)
+    backGroup.add(makeBox(0.22, 1.44, 9.6, sideMat, backLeft - 0.07, fy + 1.10, -11.0));
+    // Recessed windows cleanly ABOVE the green band (fy+1.86..fy+2.94) at X = backLeft - 0.16 (zero coplanar overlap!)
+    [-7.2, -14.8].forEach((wz, wi) => {
+      backGroup.add(makeBox(0.14, 0.08, 1.44, MAT.whiteWall, backLeft - 0.16, fy + 1.84, wz, false, false));
+      const bSideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.08), (f + wi) % 2 === 0 ? MAT.glassClassroom4 : MAT.glassClassroom4B);
       bSideWin.rotation.y = -Math.PI / 2;
-      bSideWin.position.set(backLeft - 0.24, fy + 2.36, wz);
+      bSideWin.position.set(backLeft - 0.16, fy + 2.40, wz);
       backGroup.add(bSideWin);
     });
   }
@@ -2887,7 +3227,7 @@ async function buildCampus() {
   campusGroup.add(buildFenceSegment(57.0, 17.5, 57.0, -18.0));
   campusGroup.add(buildFenceSegment(-31.8, -18.0, -31.8, 29.8));
 
-  // School Double-Leaf Iron Gate (學校大鐵閘) at Carpark Entrance (Z = 29.8, X = -29.8 to -19.8)
+  // School Double-Leaf Hinged Iron Gate (學校雙開大鐵閘 — swings open in 「🚶 走進校園」 mode!)
   const gateGroup = new THREE.Group();
   const gateLeftX = -29.8;
   const gateRightX = -19.8;
@@ -2895,27 +3235,70 @@ async function buildCampus() {
   const gateCX = (gateLeftX + gateRightX) / 2;
   const gateZ = 29.8;
   const gateH = 2.15;
-  const ironGateMat = new THREE.MeshStandardMaterial({ color: 0x2d4a3e, roughness: 0.45, metalness: 0.55 });
+  const ironGateMat = new THREE.MeshStandardMaterial({ color: 0x2d4a3e, roughness: 0.38, metalness: 0.68 });
 
   gateGroup.add(makeBox(0.56, 2.45, 0.56, MAT.fencePost, gateLeftX, 1.225, gateZ));
   gateGroup.add(makeBox(0.64, 0.14, 0.64, MAT.whiteWall, gateLeftX, 2.48, gateZ));
   gateGroup.add(makeBox(0.56, 2.45, 0.56, MAT.fencePost, gateRightX, 1.225, gateZ));
   gateGroup.add(makeBox(0.64, 0.14, 0.64, MAT.whiteWall, gateRightX, 2.48, gateZ));
 
-  [0.18, 0.72, 1.48, gateH].forEach((gy) => {
-    gateGroup.add(makeBox(gateW - 0.52, 0.08, 0.08, ironGateMat, gateCX, gy, gateZ));
-  });
-  gateGroup.add(makeBox(0.10, gateH, 0.10, ironGateMat, gateCX - 0.07, gateH / 2 + 0.06, gateZ));
-  gateGroup.add(makeBox(0.10, gateH, 0.10, ironGateMat, gateCX + 0.07, gateH / 2 + 0.06, gateZ));
-  gateGroup.add(makeBox(0.38, 0.36, 0.12, ironGateMat, gateCX, 1.08, gateZ));
-
-  const picketCount = 34;
-  for (let i = 1; i < picketCount; i++) {
-    const px = gateLeftX + 0.28 + (i / picketCount) * (gateW - 0.56);
-    if (Math.abs(px - gateCX) < 0.18) continue;
-    gateGroup.add(makeBox(0.045, gateH - 0.06, 0.045, ironGateMat, px, gateH / 2 + 0.06, gateZ, false, false));
+  const leafW = (gateW - 0.68) / 2;
+  function buildGateLeaf(isLeft) {
+    const pivot = new THREE.Group();
+    const dir = isLeft ? 1 : -1;
+    pivot.position.set(isLeft ? gateLeftX + 0.28 : gateRightX - 0.28, 0, gateZ);
+    [0.18, 0.72, 1.48, gateH].forEach((gy) => {
+      pivot.add(makeBox(leafW, 0.08, 0.08, ironGateMat, dir * (leafW / 2), gy, 0));
+    });
+    pivot.add(makeBox(0.10, gateH, 0.10, ironGateMat, dir * (leafW - 0.05), gateH / 2 + 0.06, 0));
+    pivot.add(makeBox(0.18, 0.36, 0.12, ironGateMat, dir * (leafW - 0.09), 1.08, 0));
+    const leafPickets = 15;
+    for (let i = 1; i < leafPickets; i++) {
+      const lx = dir * ((i / leafPickets) * (leafW - 0.12));
+      pivot.add(makeBox(0.045, gateH - 0.06, 0.045, ironGateMat, lx, gateH / 2 + 0.06, 0, false, false));
+    }
+    return pivot;
   }
+  gateLeftPivot = buildGateLeaf(true);
+  gateRightPivot = buildGateLeaf(false);
+  gateGroup.add(gateLeftPivot, gateRightPivot);
   campusGroup.add(gateGroup);
+
+  // Baked-Style Ground Contact AO Decals (subtle SSAO-like grounding around building bases — zero GPU overhead!)
+  function createContactAOTexture() {
+    const c = document.createElement('canvas');
+    c.width = 128; c.height = 128;
+    const g = c.getContext('2d');
+    g.clearRect(0, 0, 128, 128);
+    // Soft dark center fading smoothly to transparent edges
+    const grad = g.createRadialGradient(64, 64, 18, 64, 64, 62);
+    grad.addColorStop(0.0, 'rgba(10, 22, 18, 0.34)');
+    grad.addColorStop(0.68, 'rgba(10, 22, 18, 0.22)');
+    grad.addColorStop(1.0, 'rgba(10, 22, 18, 0.0)');
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 128, 128);
+    const t = new THREE.CanvasTexture(c);
+    t.colorSpace = THREE.SRGBColorSpace;
+    return t;
+  }
+  const aoDecalMat = new THREE.MeshBasicMaterial({
+    map: createContactAOTexture(),
+    transparent: true,
+    depthWrite: false,
+    polygonOffset: true,
+    polygonOffsetFactor: -1
+  });
+  [
+    [-4.875, 0.0, 29.5, 15.2],  // Special Room Block footprint AO
+    [15.25, -11.0, 70.0, 13.5], // Classroom Wing footprint AO
+    [31.6,   4.8, 18.2, 24.8],  // Assembly Hall footprint AO
+    [16.5,  -3.3,  4.8,  4.8]   // Courtyard gazebo tent AO
+  ].forEach(([ax, az, aw, ad]) => {
+    const aoMesh = new THREE.Mesh(new THREE.PlaneGeometry(aw, ad), aoDecalMat);
+    aoMesh.rotation.x = -Math.PI / 2;
+    aoMesh.position.set(ax, 0.042, az);
+    campusGroup.add(aoMesh);
+  });
 
   // Wooden benches
   [-9, -2, 5, 12, 46.5, 50.5].forEach((bx, i) => {
@@ -3350,6 +3733,7 @@ function switchToPerspective() {
 }
 
 function flyToView(viewKey) {
+  if (walkMode) setWalkMode(false);
   if (droneMode) setDroneMode(false);
   switchToPerspective();
   orthoButtons.forEach((b) => b.classList.remove('active'));
@@ -3375,6 +3759,7 @@ const ORTHO_VIEWS = {
 function setOrthoView(orthoKey) {
   const cfg = ORTHO_VIEWS[orthoKey];
   if (!cfg) return;
+  if (walkMode) setWalkMode(false);
   if (droneMode) setDroneMode(false);
   controls.autoRotate = false;
   btnAutoRotate.classList.remove('active');
@@ -3410,6 +3795,7 @@ viewButtons.forEach((btn) => {
 
 const btnAutoRotate = document.getElementById('btn-autorotate');
 btnAutoRotate.addEventListener('click', () => {
+  if (walkMode) setWalkMode(false);
   if (droneMode) setDroneMode(false);
   switchToPerspective();
   orthoButtons.forEach((b) => b.classList.remove('active'));
@@ -3418,8 +3804,8 @@ btnAutoRotate.addEventListener('click', () => {
   btnAutoRotate.classList.toggle('active', controls.autoRotate);
 });
 
-// Sky / Lighting Modes: ☀️ 日間 (淺藍背景) | 🌤️ 晴天 (實景藍天白雲) | 🌙 夜間 (柔和均勻夜景)
-let currentSkyMode = 'day';
+// Sky / Lighting Modes: 🌤️ 晴天 (實景藍天白雲 — DEFAULT) | 🌙 夜間 (柔和均勻夜景)
+let currentSkyMode = 'sunny';
 const skyButtons = document.querySelectorAll('.sky-btn');
 
 function setSkyMode(mode) {
@@ -3427,17 +3813,15 @@ function setSkyMode(mode) {
   skyButtons.forEach((b) => b.classList.toggle('active', b.dataset.sky === mode));
 
   const isNight = mode === 'night';
-  const isSunny = mode === 'sunny';
 
   if (isNight && !skyNightTex) skyNightTex = createSkyTexture('night');
-  if (isSunny && !skySunnyTex) skySunnyTex = createSkyTexture('sunny');
-  skyMat.map = isNight ? skyNightTex : (isSunny ? skySunnyTex : skyDayTex);
+  skyMat.map = isNight ? skyNightTex : skySunnyTex;
   skyMat.needsUpdate = true;
   nightLightsGroup.visible = isNight;
 
-  // Turn ON warm golden indoor lights & streetlamp bulbs at night!
+  // Turn ON warm golden indoor lights across all window variants & streetlamp bulbs at night!
   const winGlowColor = isNight ? 0xffd570 : 0x000000;
-  [MAT.glassClassroom5, MAT.glassClassroom4, MAT.glassHall].forEach((m) => {
+  [MAT.glassClassroom5, MAT.glassClassroom5B, MAT.glassClassroom5C, MAT.glassClassroom4, MAT.glassClassroom4B, MAT.glassHall].forEach((m) => {
     m.emissive.setHex(winGlowColor);
     m.emissiveIntensity = isNight ? 0.92 : 0.0;
   });
@@ -3445,35 +3829,26 @@ function setSkyMode(mode) {
   MAT.glassDark.emissiveIntensity = isNight ? 0.62 : 0.0;
   streetLampBulbMat.emissive.setHex(isNight ? 0xffe49e : 0x000000);
   streetLampBulbMat.emissiveIntensity = isNight ? 1.85 : 0.0;
-  scene.environmentIntensity = isNight ? 0.14 : (isSunny ? 0.52 : 0.42);
+  scene.environmentIntensity = isNight ? 0.14 : 0.36;
 
   if (isNight) {
     sunLight.color.setHex(0x88a8f0);
-    sunLight.intensity = 0.28;
+    sunLight.intensity = 0.26;
     hemiLight.color.setHex(0x284070);
     hemiLight.groundColor.setHex(0x162238);
-    hemiLight.intensity = 0.45;
-    fillLight.intensity = 0.20;
-    renderer.toneMappingExposure = 0.94;
+    hemiLight.intensity = 0.34;
+    fillLight.intensity = 0.12;
+    renderer.toneMappingExposure = 0.92;
     if (!lineMode) scene.fog = new THREE.Fog(0x101c36, 130, 280);
-  } else if (isSunny) {
-    sunLight.color.setHex(0xfff8e6);
-    sunLight.intensity = 1.65;
-    hemiLight.color.setHex(0xe8f4ff);
-    hemiLight.groundColor.setHex(0xa8c2ab);
-    hemiLight.intensity = 1.0;
-    fillLight.intensity = 0.52;
-    renderer.toneMappingExposure = 1.08;
-    if (!lineMode) scene.fog = null;
   } else {
-    sunLight.color.setHex(0xfffaf0);
-    sunLight.intensity = 1.55;
-    hemiLight.color.setHex(0xf6fbff);
-    hemiLight.groundColor.setHex(0xa8c2ab);
-    hemiLight.intensity = 1.05;
-    fillLight.intensity = 0.55;
-    renderer.toneMappingExposure = 1.06;
-    if (!lineMode) scene.fog = new THREE.Fog(0xd8ecfa, 125, 260);
+    sunLight.color.setHex(0xfff4de);
+    sunLight.intensity = 2.65;
+    hemiLight.color.setHex(0xc8e4ff);
+    hemiLight.groundColor.setHex(0x5c6e64);
+    hemiLight.intensity = 0.38;
+    fillLight.intensity = 0.14;
+    renderer.toneMappingExposure = 1.02;
+    if (!lineMode) scene.fog = new THREE.Fog(0xbee0fb, 145, 295);
   }
 }
 
@@ -3831,6 +4206,7 @@ document.querySelectorAll('.drone-hold-btn').forEach((btn) => {
 
 function setDroneMode(enabled) {
   if (enabled) {
+    if (walkMode) setWalkMode(false);
     switchToPerspective();
     orthoButtons.forEach((b) => b.classList.remove('active'));
   }
@@ -3879,6 +4255,8 @@ window.addEventListener('keydown', (e) => {
     if (pendingPoints.length > 0) {
       pendingPoints = [];
       clearPreview();
+    } else if (walkMode) {
+      setWalkMode(false);
     } else if (droneMode) {
       setDroneMode(false);
     }
@@ -3979,6 +4357,176 @@ function updateDrone(dt) {
 }
 
 // ============================================================
+// 10B. FIRST-PERSON "WALK INTO CAMPUS" MODE (🚶 走進校園 — STARTS AT SCHOOL GATE!)
+// ============================================================
+let walkMode = false;
+const walkKeys = new Set();
+let walkYaw = -0.34;
+let walkPitch = 0.04;
+let walkDragging = false;
+let walkLastMouse = { x: 0, y: 0 };
+let walkBobPhase = 0;
+const EYE_HEIGHT = 1.68;
+
+const btnWalk = document.getElementById('btn-walk');
+const btnWalkExit = document.getElementById('btn-walk-exit');
+const walkHud = document.getElementById('walk-hud');
+
+const WALK_FOOTER_HTML =
+  '<span><span class="key-pill">W A S D / 方向鍵</span> 步行移動（Shift 加速）</span>' +
+  '<span><span class="key-pill">左鍵拖曳</span> 環顧四周</span>' +
+  '<span><span class="key-pill">Esc</span> 退出漫步</span>';
+
+const WALK_SPOTS = {
+  gate:      { pos: [-24.8, EYE_HEIGHT, 33.4], yaw: -0.34, pitch: 0.04 }, // Right outside main iron gate looking in!
+  court:     { pos: [3.2,   EYE_HEIGHT, 24.5], yaw:  0.15, pitch: 0.14 }, // Main basketball court looking at Special Room & Hall
+  covered:   { pos: [-4.0,  EYE_HEIGHT,  2.8], yaw: -1.35, pitch: 0.04 }, // Inside Covered Playground looking toward courtyard
+  courtyard: { pos: [14.0,  EYE_HEIGHT,  4.8], yaw:  0.05, pitch: 0.10 }  // Courtyard facing teal tent, ramp, stairs & Classroom Wing
+};
+
+function teleportWalkSpot(spotKey) {
+  const sp = WALK_SPOTS[spotKey];
+  if (!sp) return;
+  camera.position.set(...sp.pos);
+  walkYaw = sp.yaw;
+  walkPitch = sp.pitch;
+  camera.rotation.order = 'YXZ';
+  camera.rotation.set(walkPitch, walkYaw, 0);
+}
+
+function setWalkMode(enabled) {
+  if (enabled) {
+    if (droneMode) setDroneMode(false);
+    if (measureMode) setMeasureMode(null);
+    switchToPerspective();
+    orthoButtons.forEach((b) => b.classList.remove('active'));
+    viewButtons.forEach((b) => b.classList.remove('active'));
+  }
+  walkMode = enabled;
+  if (btnWalk) {
+    btnWalk.classList.toggle('active', walkMode);
+    btnWalk.textContent = walkMode ? '🚶 退出走進校園' : '🚶 走進校園（第一人稱）';
+  }
+  if (walkHud) walkHud.classList.toggle('visible', walkMode);
+  controls.enabled = !walkMode && !droneMode;
+  walkKeys.clear();
+  walkDragging = false;
+  cameraAnim = null;
+
+  if (walkMode) {
+    controls.autoRotate = false;
+    btnAutoRotate.classList.remove('active');
+    teleportWalkSpot('gate');
+    hudFooter.innerHTML = WALK_FOOTER_HTML;
+  } else {
+    const dir = new THREE.Vector3();
+    camera.getWorldDirection(dir);
+    controls.target.copy(camera.position).addScaledVector(dir, 18);
+    controls.target.y = Math.max(2, controls.target.y);
+    controls.update();
+    if (!droneMode) hudFooter.innerHTML = DEFAULT_FOOTER_HTML;
+  }
+}
+
+if (btnWalk) btnWalk.addEventListener('click', () => setWalkMode(!walkMode));
+if (btnWalkExit) btnWalkExit.addEventListener('click', () => setWalkMode(false));
+document.querySelectorAll('.walk-spot-btn').forEach((btn) => {
+  btn.addEventListener('click', () => {
+    if (!walkMode) setWalkMode(true);
+    teleportWalkSpot(btn.dataset.spot);
+  });
+});
+
+window.addEventListener('keydown', (e) => {
+  if (!walkMode) return;
+  const k = e.code;
+  if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ShiftLeft', 'ShiftRight'].includes(k)) {
+    e.preventDefault();
+    walkKeys.add(k);
+  }
+});
+window.addEventListener('keyup', (e) => { walkKeys.delete(e.code); });
+
+renderer.domElement.addEventListener('pointerdown', (e) => {
+  if (walkMode && e.button === 0) {
+    walkDragging = true;
+    walkLastMouse = { x: e.clientX, y: e.clientY };
+  }
+});
+window.addEventListener('pointermove', (e) => {
+  if (!walkMode || !walkDragging) return;
+  const dx = e.clientX - walkLastMouse.x;
+  const dy = e.clientY - walkLastMouse.y;
+  walkLastMouse = { x: e.clientX, y: e.clientY };
+  walkYaw -= dx * 0.0042;
+  walkPitch = THREE.MathUtils.clamp(walkPitch - dy * 0.0042, -1.05, 1.28);
+});
+window.addEventListener('pointerup', () => { walkDragging = false; });
+
+function getWalkGroundHeight(x, z) {
+  // Raised Classroom G/F walkway apron
+  if (x >= 8.2 && x <= 24.2 && z >= -6.0 && z <= -5.0) return 0.76;
+  // Courtyard accessible ramp (X: 8.2..10.1, Z: -5.5..+1.8)
+  if (x >= 8.2 && x <= 10.1 && z >= -5.5 && z <= 1.8) {
+    const t = THREE.MathUtils.clamp((1.8 - z) / 7.3, 0, 1);
+    return t * 0.76;
+  }
+  // Courtyard wooden stairs (X: 20.5..23.9, Z: -5.2..-3.4)
+  if (x >= 20.5 && x <= 23.9 && z >= -5.2 && z <= -3.4) {
+    const t = THREE.MathUtils.clamp((-3.4 - z) / 1.8, 0, 1);
+    return t * 0.76;
+  }
+  return 0.06;
+}
+
+function isWalkBlocked(x, z) {
+  // Campus perimeter + front street bounds
+  if (x < -31.0 || x > 55.0 || z < -5.7 || z > 37.5) return true;
+  // Front perimeter fence (closed except through open iron gate X: -29.3..-20.3)
+  if (z > 29.2 && z < 30.4 && (x < -29.3 || x > -20.3)) return true;
+  // Special Room Bay 0 enclosed stair/mural room (X: -18.3..-14.0, Z: -6.0..6.3)
+  if (x > -18.3 && x < -14.0 && z > -6.0 && z < 6.3) return true;
+  // Covered Playground back wall (X: -14.2..8.3, Z: -6.0..-4.3)
+  if (x > -14.2 && x < 8.3 && z < -4.3) return true;
+  // Assembly Hall solid footprint (X: 24.0..39.2, Z: -6.0..15.9)
+  if (x > 24.0 && x < 39.2 && z > -6.0 && z < 15.9) return true;
+  return false;
+}
+
+function updateWalk(dt) {
+  if (!walkMode) return;
+  if (walkKeys.has('KeyQ')) walkYaw += 1.4 * dt;
+  if (walkKeys.has('KeyE')) walkYaw -= 1.4 * dt;
+
+  camera.rotation.order = 'YXZ';
+  camera.rotation.y = walkYaw;
+  camera.rotation.x = walkPitch;
+  camera.rotation.z = 0;
+
+  const forward = new THREE.Vector3(-Math.sin(walkYaw), 0, -Math.cos(walkYaw));
+  const right = new THREE.Vector3(Math.cos(walkYaw), 0, -Math.sin(walkYaw));
+  const move = new THREE.Vector3();
+  if (walkKeys.has('KeyW') || walkKeys.has('ArrowUp')) move.add(forward);
+  if (walkKeys.has('KeyS') || walkKeys.has('ArrowDown')) move.sub(forward);
+  if (walkKeys.has('KeyD') || walkKeys.has('ArrowRight')) move.add(right);
+  if (walkKeys.has('KeyA') || walkKeys.has('ArrowLeft')) move.sub(right);
+
+  const isMoving = move.lengthSq() > 0;
+  if (isMoving) {
+    move.normalize();
+    const speed = (walkKeys.has('ShiftLeft') || walkKeys.has('ShiftRight')) ? 8.8 : 4.8;
+    const nx = camera.position.x + move.x * speed * dt;
+    const nz = camera.position.z + move.z * speed * dt;
+    if (!isWalkBlocked(nx, camera.position.z)) camera.position.x = nx;
+    if (!isWalkBlocked(camera.position.x, nz)) camera.position.z = nz;
+    walkBobPhase += dt * (speed > 6 ? 11.5 : 8.2);
+  }
+  const groundY = getWalkGroundHeight(camera.position.x, camera.position.z);
+  const bob = isMoving ? Math.sin(walkBobPhase) * 0.05 : 0;
+  camera.position.y = THREE.MathUtils.lerp(camera.position.y, groundY + EYE_HEIGHT + bob, Math.min(1, dt * 10));
+}
+
+// ============================================================
 // 11. WIREFRAME / LINE-ONLY MODE (線框圖 — PURE COLORLESS HIDDEN-LINE BLACK ON WHITE!)
 // ============================================================
 let lineMode = false;
@@ -4036,8 +4584,8 @@ function setLineMode(enabled) {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     scene.environment = skyEnvRT.texture;
     scene.background = null;
-    const fogHex = currentSkyMode === 'night' ? 0x101c36 : (currentSkyMode === 'sunny' ? 0xaed6fb : 0xd8ecfa);
-    scene.fog = currentSkyMode === 'sunny' ? null : new THREE.Fog(fogHex, 125, 270);
+    const fogHex = currentSkyMode === 'night' ? 0x101c36 : 0xbee0fb;
+    scene.fog = new THREE.Fog(fogHex, currentSkyMode === 'night' ? 130 : 145, currentSkyMode === 'night' ? 280 : 295);
   }
 }
 
@@ -4045,7 +4593,7 @@ btnLineMode.addEventListener('click', () => setLineMode(!lineMode));
 
 // Smart Double-Click Focus: double-click any building surface to glide closer; double-click sky to reset to overview!
 renderer.domElement.addEventListener('dblclick', (e) => {
-  if (measureMode || droneMode) return;
+  if (measureMode || droneMode || walkMode) return;
   const hitPt = raycastCampus(e.clientX, e.clientY);
   switchToPerspective();
   orthoButtons.forEach((b) => b.classList.remove('active'));
@@ -4072,7 +4620,7 @@ renderer.domElement.addEventListener('dblclick', (e) => {
 
 // Quick Keyboard Shortcuts (1: 全景, 2: 籃球場, H: 重置視角, L: 線框圖, Space: 自動旋轉)
 window.addEventListener('keydown', (e) => {
-  if (droneMode || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+  if (droneMode || walkMode || e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
   if (e.code === 'Digit1' || e.code === 'KeyH') {
     viewButtons.forEach((b) => b.classList.toggle('active', b.dataset.view === 'overview'));
     flyToView('overview');
@@ -4097,6 +4645,11 @@ function animate() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const elapsed = clock.getElapsedTime();
 
+  // Imperceptibly gentle cloud drift across the sunny blue sky
+  if (currentSkyMode === 'sunny' && !lineMode) {
+    skyDome.rotation.y = elapsed * 0.006;
+  }
+
   animatedFlags.forEach(({ mesh, phase }) => {
     const pos = mesh.geometry.attributes.position;
     for (let i = 0; i < pos.count; i++) {
@@ -4113,7 +4666,17 @@ function animate() {
     updateFireworks(dt);
   }
 
-  if (droneMode) {
+  // Smoothly swing open the School Double-Leaf Iron Gate when in 「🚶 走進校園」 mode!
+  const targetGate = walkMode ? 1 : 0;
+  if (Math.abs(gateOpenProgress - targetGate) > 0.002 && gateLeftPivot && gateRightPivot) {
+    gateOpenProgress += (targetGate - gateOpenProgress) * Math.min(1, dt * 4.5);
+    gateLeftPivot.rotation.y = gateOpenProgress * 1.48;
+    gateRightPivot.rotation.y = -gateOpenProgress * 1.48;
+  }
+
+  if (walkMode) {
+    updateWalk(dt);
+  } else if (droneMode) {
     updateDrone(dt);
   } else {
     if (cameraAnim && activeCamera === perspectiveCamera) {
