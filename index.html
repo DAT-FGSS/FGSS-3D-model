@@ -2247,6 +2247,8 @@ async function buildCampus() {
   sideSignPlane.position.set(spLeft - 0.30, gFloorH + sideSignH / 2, spFrontZ - sideSignW / 2);
   spGroup.add(sideSignPlane);
 
+  // Solid G/F wall across the middle window bay (NO opening on left side wall, matching photo!)
+  spGroup.add(makeBox(0.32, gFloorH, 3.8, MAT.creamWall, spLeft - 0.12, gFloorH / 2, 0.5));
   for (let f = 0; f < upperFloors; f++) {
     const fy = gFloorH + f * floorH;
     const spandrelMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
@@ -2259,11 +2261,9 @@ async function buildCampus() {
   }
 
   spGroup.add(makeBox(0.32, spRoofY, 4.7, MAT.creamWall, spLeft - 0.12, spRoofY / 2, -3.65));
-  spGroup.add(buildVRVUnit(spLeft - 0.52, 2.2, -2.2));
-  spGroup.add(buildVRVUnit(spLeft - 0.52, 2.2, -3.6));
-  spGroup.add(buildVRVUnit(spLeft - 0.52, 2.2, -5.0));
-  spGroup.add(makeBox(0.14, 0.18, 4.2, MAT.pipeGrey, spLeft - 0.34, 3.4, -3.6, false, false));
-  spGroup.add(makeBox(0.14, 6.2, 0.22, MAT.pipeGrey, spLeft - 0.34, 6.4, -5.4, false, false));
+  spGroup.add(buildVRVUnit(spLeft - 0.52, 2.2, 0.2));
+  spGroup.add(buildVRVUnit(spLeft - 0.52, 2.2, -1.8));
+  spGroup.add(buildVRVUnit(spLeft - 0.52, 2.2, -3.8));
 
   // RIGHT SIDE WALL OF SPECIAL ROOM BLOCK (X = +8.25, Z = -6.0 to +6.0 — matching close-up photo!)
   // Ground Floor (Y = 0 to gFloorH): OPEN walk-through from Z = -1.6 to +5.76 into Covered Playground!
@@ -2295,7 +2295,6 @@ async function buildCampus() {
   const rightRearW = 4.4;
   spGroup.add(makeBox(0.32, spRoofY, rightRearW, MAT.creamWall, spRight - 0.12, spRoofY / 2, -6.0 + rightRearW / 2));
   spGroup.add(makeBox(0.10, 2.25, 1.15, MAT.metalDark, spRight + 0.02, 1.45, -3.15, false, false));
-  spGroup.add(makeBox(0.08, spRoofY - 0.3, 0.08, downpipeMat, spRight + 0.05, spRoofY / 2, -5.65, false, false));
 
   campusGroup.add(spGroup);
 
@@ -2596,14 +2595,25 @@ async function buildCampus() {
 
   backGroup.add(cyGroup);
 
-  // Left side wall of Back Wing (X = -18.0, Z = -16.0 to -6.0)
+  // Left side wall of Back Wing (X = -18.0, Z = -16.0 to -6.0 — completely solid G/F–7/F with aligned windows, NO opening!)
+  backGroup.add(makeBox(0.32, backRoofY, backD, MAT.whiteWall, backLeft + 0.06, backRoofY / 2, -11.0));
+  // Ground floor green wall panel + single aligned window at Z = -7.2 (matching real photo!)
+  backGroup.add(makeBox(0.24, gFloorH - 0.2, 9.6, MAT.appleGreenDark, backLeft - 0.08, gFloorH / 2, -11.0));
+  const gfSideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.45, 1.55), MAT.glassClassroom4);
+  gfSideWin.rotation.y = -Math.PI / 2;
+  gfSideWin.position.set(backLeft - 0.22, 2.35, -7.2);
+  backGroup.add(gfSideWin);
   for (let f = 0; f < backUpperFloors; f++) {
     const fy = gFloorH + f * floorH;
     const sideMat = (f % 2 === 1) ? MAT.appleGreenDark : MAT.appleGreenLight;
-    backGroup.add(makeBox(0.28, 1.75, 9.6, sideMat, backLeft - 0.1, fy + 1.25, -11.0));
-    backGroup.add(makeBox(0.36, 0.4, 9.8, MAT.whiteWall, backLeft - 0.08, fy + 0.2, -11.0));
-    backGroup.add(makeBox(0.22, 1.05, 1.35, MAT.glassDark, backLeft - 0.16, fy + 2.38, -7.2));
-    backGroup.add(makeBox(0.22, 1.05, 1.35, MAT.glassDark, backLeft - 0.16, fy + 2.38, -14.8));
+    backGroup.add(makeBox(0.28, 1.75, 9.6, sideMat, backLeft - 0.10, fy + 1.25, -11.0));
+    backGroup.add(makeBox(0.36, 0.40, 9.8, MAT.whiteWall, backLeft - 0.08, fy + 0.20, -11.0));
+    [-7.2, -14.8].forEach((wz) => {
+      const bSideWin = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 1.12), MAT.glassClassroom4);
+      bSideWin.rotation.y = -Math.PI / 2;
+      bSideWin.position.set(backLeft - 0.24, fy + 2.36, wz);
+      backGroup.add(bSideWin);
+    });
   }
 
   // Back Facade (Z = -16.0)
