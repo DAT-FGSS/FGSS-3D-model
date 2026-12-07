@@ -3162,12 +3162,12 @@ async function buildCampus() {
   campusGroup.add(smallCourtGroup);
 
   // ----------------------------------------------------------
-  // F. FLAGPOLES (LEFT = EMPTY, CENTER = PRC, RIGHT = HKSAR)
+  // F. FLAGPOLES (LEFT = HKSAR, CENTER = PRC, RIGHT = EMPTY)
   // ----------------------------------------------------------
   const flagConfigs = [
-    { x: 43.4, z: 14.8, h: 9.8,  type: null },
+    { x: 43.4, z: 14.8, h: 9.8,  type: 'hk' },
     { x: 42.4, z: 16.4, h: 10.8, type: 'prc' },
-    { x: 41.4, z: 18.0, h: 9.8,  type: 'hk' }
+    { x: 41.4, z: 18.0, h: 9.8,  type: null }
   ];
   flagConfigs.forEach((fc, idx) => {
     campusGroup.add(makeBox(0.36, 0.95, 0.36, MAT.metalDark, fc.x, 0.48, fc.z));
